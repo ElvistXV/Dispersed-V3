@@ -608,8 +608,9 @@
         '<div class="grid">' +
         m
           .map(
-            (x) =>
-              `<section class="card c6">${modulePreview(x[8])}<div class="ch"><h2>${x[0]}</h2>${pill(x[1], x[2], x[3])}</div><div><div class="kpi"><div class="big" style="font-size:28px">${x[4]}</div></div><p class="muted">${x[5]}</p></div>${bar("Setup complete", x[6], "var(--s2)", x[6] + "%")}<a class="btn g sp" href="#${x[8]}">${x[7]}</a></section>`
+            (x) => !window.portalAccounts.allowed(x[8])
+              ? `<section class="card c6 module-locked">${modulePreview(x[8]).replace(/^<a /, '<div ').replace(/ href="[^"]*"/, '').replace(/aria-label="[^"]*"/, 'aria-label="Module preview"').replace(/<\/a>$/, '</div>')}<div class="ch"><h2>${x[0]}</h2><span class="module-lock-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Locked</span></div><p>This module is not included in your company’s current service.</p><p class="module-unlock-message">Talk with Dispersed to unlock this module.</p></section>`
+              : `<section class="card c6">${modulePreview(x[8])}<div class="ch"><h2>${x[0]}</h2>${pill(x[1], x[2], x[3])}</div><div><div class="kpi"><div class="big" style="font-size:28px">${x[4]}</div></div><p class="muted">${x[5]}</p></div><a class="btn g sp" href="#${x[8]}">${x[7]}</a></section>`
           )
           .join("") +
         '</div><section class="card c12"><div class="ch"><div><h2>Add a module</h2><p class="muted">See what else Dispersed can set up for you.</p></div><a class="btn" href="#modules">Browse services</a></div></section>'
@@ -1471,6 +1472,10 @@
       : "No files selected.";
   });
   views.settings = window.companyBranding.page;
+  views.clients = window.portalAccounts.manage;
+  navigationLinks.push(["clients", "Client management"]);
+  navIcons.clients = navIcons.modules;
+  window.portalAccounts.init(moduleLinks, () => renderRoute());
 
   // Resolve only routes declared in the view table.
   function renderRoute(options) {
@@ -1484,6 +1489,8 @@
     // Old customization links now open the ordinary module without editing controls.
     if (route.startsWith("customize-mod-")) route = route.slice("customize-".length);
     if (!Object.hasOwn(views, route)) route = "overview";
+    if (!window.portalAccounts.allowed(route)) route = "overview";
+    window.portalAccounts.toolbar();
     const keepView = options?.keepView || currentPage === page;
     currentPage = page;
     currentRoute = route;
@@ -1492,6 +1499,7 @@
       activeScope = inventoryScope === "All scopes" ? null : inventoryScope;
     }
     document.getElementById("nav").innerHTML = window.companyBranding.navigation(navigationLinks)
+      .filter(([id]) => window.portalAccounts.allowed(id))
       .map((link) => {
         const isActive = link[0] === route || (link[0] === "modules" && route.indexOf("mod") === 0);
         return `<a href="#${link[0]}"${isActive ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${navIcons[link[0]]}</svg>${link[1]}${link[0] === "inbox" ? '<span class="bd">3</span>' : ""}</a>`;
@@ -1499,7 +1507,7 @@
       .join("");
     const backToModules = route.startsWith("mod-")
       ? `<div class="module-switcher"><a class="btn g s" href="#modules">Back to Modules</a><label for="module-switch">Change module</label><select id="module-switch">${moduleLinks
-          .filter(([id]) => id !== "modules")
+          .filter(([id]) => id !== "modules" && window.portalAccounts.allowed(id))
           .map(
             ([moduleRoute, label]) =>
               `<option value="${moduleRoute}"${moduleRoute === route ? " selected" : ""}>${label}</option>`
@@ -1515,6 +1523,8 @@
     const app = document.getElementById("app");
     if (keepView) app.style.minHeight = app.offsetHeight + "px";
     app.innerHTML = window.companyBranding.content(backToModules + content);
+    if (!window.portalAccounts.isManagement()) app.innerHTML = window.portalAccounts.companyContent(app.innerHTML);
+    window.portalAccounts.applyCompanyView(app, route);
     window.companyBranding.ready();
     watchMonthlyPlot();
     if (!keepView) window.scrollTo(0, 0);

@@ -17,7 +17,8 @@ window.portalAccounts = (() => {
     { id: "demo", name: "Demo Manufacturing", modules: ["mod-footprint", "mod-roadmap"], charts: {} },
     { id: "northline", name: "Northline Components", modules: ["mod-lca"], charts: { "life-cycle": { visible: true, format: "donut" } } }
   ];
-  let companies = demoCompanies;
+  const showcaseCompany = { id: "testing", name: "Testing Company", modules: ["mod-footprint", "mod-lca", "mod-roadmap", "mod-users", "mod-cockpit", "mod-simulation"], charts: {} };
+  let companies = [...demoCompanies, showcaseCompany];
   let account = "management";
   let selected = "demo";
   let modules;
@@ -26,7 +27,10 @@ window.portalAccounts = (() => {
 
   try {
     const saved = window.portalHelpers.read(storageKey);
-    if (saved?.companies?.length) companies = saved.companies;
+    if (Array.isArray(saved?.companies)) {
+      companies = saved.companies;
+      if (!saved.showcaseInitialized && !companies.some(item => item.id === "testing")) companies.push(showcaseCompany);
+    }
     if (companies.some(company => company.id === saved?.selected)) selected = saved.selected;
     if (companies.some(company => company.id === saved?.account)) {
       account = saved.account;
@@ -48,16 +52,16 @@ window.portalAccounts = (() => {
   };
 
   function save(note) {
-    message = window.portalHelpers.write(storageKey, { companies, account, selected })
+    message = window.portalHelpers.write(storageKey, { companies, account, selected, showcaseInitialized: true })
       ? note : "Changes apply for this session. Browser storage is unavailable.";
   }
 
   function toolbar() {
-    const target = companies.find(item => item.id === selected);
-    const role = isManagement() ? "management" : "company";
     document.getElementById("portal-account").innerHTML =
-      option("management", "Management", role) + option("company", "Company account · " + target.name, role);
+      option("management", "Dispersed", account) + companyOptions(account);
     document.getElementById("portal-company").innerHTML = companyOptions(selected);
+    document.getElementById("portal-company").disabled = !companies.length;
+
   }
 
   function manage() {
@@ -66,6 +70,7 @@ window.portalAccounts = (() => {
       <section class="card company-access">
         <form id="add-portal-company"><label>Company name <input name="companyName" maxlength="80" required></label>
           <button class="btn s g" type="submit">Add company</button></form>
+        ${!target ? `<p>No companies yet. Add your first client above.</p><p role="status">${escape(message)}</p></section>` : `
         <h2>${escape(target.name)}</h2><p class="muted">Use the Company dropdown in the header to switch companies.</p>
         <form id="company-access-form">
           <fieldset><legend>Unlocked modules</legend>
@@ -81,17 +86,10 @@ window.portalAccounts = (() => {
           </fieldset>
           <button class="btn s" type="submit">Save client access</button>
           <button class="btn g s" type="button" id="preview-company">View company portal</button>
+          <button class="btn g s" type="button" id="remove-company">Remove company</button>
           <p role="status">${escape(message)}</p>
         </form>
-      </section>`;
-  }
-
-  function companyProjects() {
-    const target = company();
-    return `${window.portalHelpers.pageHeading(escape(target.name), "Available modules · Sample portal")}
-      <div class="grid">${modules.filter(([id]) => allowed(id)).map(([id, name]) =>
-        `<section class="card c6"><h2>${name}</h2><a class="btn g s" href="#${id}">Open module</a></section>`).join("")
-        || '<p class="c12">No modules are unlocked for this company yet.</p>'}</div>`;
+      </section>`}`;
   }
 
   function applyCompanyView(app, route) {
@@ -132,7 +130,7 @@ window.portalAccounts = (() => {
     redraw = render;
     document.addEventListener("change", event => {
       if (event.target.id === "portal-account") {
-        switchAccount(event.target.value === "company" ? selected : "management");
+        switchAccount(event.target.value);
         return;
       }
       if (event.target.id !== "portal-company" || !companies.some(item => item.id === event.target.value)) return;
@@ -147,6 +145,14 @@ window.portalAccounts = (() => {
     });
     document.addEventListener("click", event => {
       if (isManagement() && event.target.closest("#preview-company")) switchAccount(selected);
+      if (isManagement() && event.target.closest("#remove-company")) {
+        const target = companies.find(item => item.id === selected);
+        if (!target || !window.confirm(`Remove ${target.name} and its access settings?`)) return;
+        companies = companies.filter(item => item.id !== selected);
+        selected = companies[0]?.id || "";
+        save("Company removed.");
+        redraw();
+      }
     });
     document.addEventListener("submit", event => {
       const form = event.target;
@@ -158,7 +164,9 @@ window.portalAccounts = (() => {
         if (companies.some(item => item.name.toLowerCase() === name.toLowerCase())) {
           message = "A company with that name already exists.";
         } else {
-          selected = "company-" + Date.now().toString(36);
+          let nextCompanyNumber = 1;
+          while (companies.some(item => item.id === "company-" + nextCompanyNumber)) nextCompanyNumber++;
+          selected = "company-" + nextCompanyNumber;
           companies.push({ id: selected, name, modules: [], charts: {} });
           save("Company added. Choose its modules and charts.");
         }
@@ -184,5 +192,5 @@ window.portalAccounts = (() => {
     return markup.replaceAll("Demo Manufacturing B.V.", name).replaceAll("Demo Manufacturing", name);
   }
 
-  return { companyContent, init, toolbar, manage, companyProjects, applyCompanyView, isManagement, allowed, chartFormat };
+  return { companyContent, init, toolbar, manage, applyCompanyView, isManagement, allowed, chartFormat };
 })();

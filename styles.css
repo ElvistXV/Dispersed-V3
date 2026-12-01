@@ -1228,3 +1228,22 @@ header { box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .btn.g:hover { background: var(--bg); }
 .dashboard-kpi, .kpi .big { letter-spacing: -.025em; }
 :root[data-accessible="true"] .card { box-shadow: none; }
+
+/* Company switching and client management */
+.account-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-left: auto; }
+.account-controls label { display: grid; gap: 4px; font-size: 12px; }
+.account-controls select { max-width: 260px; }
+.company-access form, .company-access fieldset { display: grid; gap: 14px; }
+.company-access fieldset { margin: 18px 0; padding: 18px; border: 1px solid var(--line, #ddd); border-radius: 12px; }
+.company-access label { display: block; }
+.company-access input[type="checkbox"] { width: auto; margin-right: 8px; }
+.company-chart-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+#add-portal-company { display: flex; flex-wrap: wrap; align-items: end; margin-bottom: 24px; }
+[hidden] { display: none !important; }
+@media (max-width: 700px) { header .bar { flex-wrap: wrap; } .account-controls { width: 100%; margin-left: 0; } .account-controls select { max-width: 100%; } }
+
+.module-locked { background: #f2f2f2; border-color: #d3d3d3; }
+.module-locked .module-preview { filter: grayscale(1); opacity: .55; cursor: default; }
+.module-locked h2, .module-locked > p { color: #555; }
+.module-lock-badge { display: inline-flex; align-items: center; gap: 6px; background: #e2e2e2; color: #444; padding: 6px 10px; border-radius: 20px; font-size: 13px; white-space: nowrap; }
+.module-locked .module-unlock-message { font-weight: 600; }

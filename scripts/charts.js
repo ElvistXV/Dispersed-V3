@@ -18,6 +18,7 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
   const chartColours = ["--s1", "--s2", "--s3", "--travel", "--fleet", "--waste"];
 
   function preferredChartFormat(id, fallback = "bar") {
+    if (!window.portalAccounts.isManagement()) return window.portalAccounts.chartFormat(id);
     let format = chartPreferences.get(id);
     if (!format) {
       format = window.portalHelpers.readText("dispersed-chart-format-" + id);
