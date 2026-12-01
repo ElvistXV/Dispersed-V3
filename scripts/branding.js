@@ -144,11 +144,11 @@ window.companyBranding = (() => {
   const accessibilityStorageKey = "dispersed-accessibility-v1";
   const visionModes = {
     standard: "Charcoal and rust (default)",
-    universal: "Colour-independent — patterns and labels",
+    universal: "Color-independent — patterns and labels",
     protan: "Protanopia / protanomaly — red–green support",
     deutan: "Deuteranopia / deuteranomaly — red–green support",
     tritan: "Tritanopia / tritanomaly — blue–yellow support",
-    monochrome: "Monochrome — little or no colour vision"
+    monochrome: "Monochrome — little or no color vision"
   };
   let visionMode = "standard";
   let visionMessage = "Changes apply immediately and are saved on this device.";
@@ -169,11 +169,11 @@ window.companyBranding = (() => {
     const options = Object.entries(visionModes)
       .map(([value, label]) => `<option value="${value}"${value === visionMode ? " selected" : ""}>${label}</option>`)
       .join("");
-    return `<section class="card accessibility-settings" aria-labelledby="accessibility-heading">
+    return `<section class="card accessibility-settings" aria-labeledby="accessibility-heading">
       <h2 id="accessibility-heading">Accessibility</h2>
-      <label for="vision-mode">Colour vision support</label>
+      <label for="vision-mode">Color vision support</label>
       <select id="vision-mode" aria-describedby="vision-help">${options}</select>
-      <p id="vision-help" class="muted">Choose the display that works best for you. Every accessibility mode uses chart patterns, labelled legends and values you can read in tables. These settings take priority over brand colours.</p>
+      <p id="vision-help" class="muted">Choose the display that works best for you. Every accessibility mode uses chart patterns, labeled legends and values you can read in tables. These settings take priority over brand colors.</p>
       <p id="vision-status" class="muted" role="status">${escape(visionMessage)}</p>
     </section>`;
   }
@@ -329,7 +329,7 @@ window.companyBranding = (() => {
     return settings;
   }
 
-  function syncColourFields(settings) {
+  function syncColorFields(settings) {
     const accessible = visionMode !== "standard";
     for (const key of colorFields) {
       const input = document.querySelector(`[data-brand-field="${key}"]`);
@@ -341,21 +341,21 @@ window.companyBranding = (() => {
     const note = document.getElementById("brand-colour-mode-note");
     if (note)
       note.textContent = accessible
-        ? `Showing ${visionModes[visionMode]} colours. To edit your original brand colours, choose Charcoal and rust (default) in Accessibility. Your original colours are preserved.`
-        : "Edit your brand colours here. Accessibility modes temporarily override these colours.";
+        ? `Showing ${visionModes[visionMode]} colors. To edit your original brand colors, choose Charcoal and rust (default) in Accessibility. Your original colors are preserved.`
+        : "Edit your brand colors here. Accessibility modes temporarily override these colors.";
   }
 
   function renderPreview() {
     const box = document.getElementById("brand-preview");
     if (!box) return;
     const settings = previewSettings();
-    syncColourFields(settings);
+    syncColorFields(settings);
     const heading = document.getElementById("brand-preview-heading");
     if (heading) heading.textContent = visionMode === "standard" ? "Draft preview" : "Accessibility preview";
     const modeNote = document.getElementById("brand-preview-mode");
     if (modeNote)
       modeNote.textContent =
-        visionMode === "standard" ? "Showing your draft brand colours." : `Showing ${visionModes[visionMode]}.`;
+        visionMode === "standard" ? "Showing your draft brand colors." : `Showing ${visionModes[visionMode]}.`;
 
     box.style.cssText = `background:${settings.background};color:${settings.text};font-family:${JSON.stringify(settings.font)},sans-serif;border-radius:${settings.radius}px`;
     const logo = settings.showLogo
@@ -391,7 +391,8 @@ window.companyBranding = (() => {
       warnings.push("Header text and background need more contrast.");
     document.getElementById("brand-contrast").textContent = warnings.length
       ? warnings.join(" ")
-      : "Text contrast meets the 4.5:1 check for the colours shown in this preview.";
+      : "";
+    document.getElementById("brand-contrast").hidden = !warnings.length;
   }
 
   function page() {
@@ -483,7 +484,7 @@ window.companyBranding = (() => {
     );
   }
   function refreshPage() {
-    if (location.hash !== "#settings") return;
+    if (!["#settings", "#branding"].includes(location.hash)) return;
     document.getElementById("app").innerHTML = page();
     renderPreview();
   }

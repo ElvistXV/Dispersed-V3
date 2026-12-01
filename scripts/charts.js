@@ -13,7 +13,28 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
     ];
     return `<defs>${colors.map((color, index) => `<pattern id="cb-${prefix}-${index}" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="${color}"/><g stroke="white" stroke-width="1.4" opacity="0.75">${marks[index]}</g></pattern>`).join("")}</defs>`;
   }
+  const chartFormatNames = window.portalHelpers.chartFormats;
+  const chartPreferences = new Map();
   const chartColours = ["--s1", "--s2", "--s3", "--travel", "--fleet", "--waste"];
+
+  function preferredChartFormat(id, fallback = "bar") {
+    let format = chartPreferences.get(id);
+    if (!format) {
+      format = window.portalHelpers.readText("dispersed-chart-format-" + id);
+    }
+    return Object.hasOwn(chartFormatNames, format) ? format : fallback;
+  }
+
+  function chartOptions(current) {
+    return Object.entries(chartFormatNames).map(([value, label]) =>
+      `${window.portalHelpers.option(value, label, current)}`
+    ).join("");
+  }
+
+  function saveChartFormat(id, format) {
+    chartPreferences.set(id, format);
+    window.portalHelpers.writeText("dispersed-chart-format-" + id, format);
+  }
 
   function circularResultChart(id, rows, colours, percentOf, format, unit) {
     const radius = 56;
@@ -46,7 +67,7 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
   }
 
   function resultChart(id, rows, unit, defaultFormat = "bar", detailsTable = "") {
-    const format = defaultFormat;
+    const format = preferredChartFormat(id, defaultFormat);
     const total = rows.reduce((sum, [, value]) => sum + value, 0);
     const share = value => total ? value / total * 100 : 0;
     const colours = rows.map(([, , colour], index) => colour || `var(${chartColours[index % chartColours.length]})`);
@@ -74,6 +95,7 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
       <h4>${label}</h4><p>${number(value, 1)} ${unit} · ${number(share(value), 1)}% of the values shown.</p>
       ${context ? `<p>${context}</p>` : ""}</template>`).join("");
     return `<div class="result-chart" data-result-chart="${id}">
+      <label>Display <select data-chart-format="${id}">${chartOptions(format)}</select></label>
       <div data-chart-rendered="${format}">${visual}</div>
       ${interactive ? `<p class="muted">${format === "bar" ? "Select a bar for details." : "Select a slice or legend entry for details."}</p>
         <div class="result-chart-detail" role="status" hidden></div>${details}` : ""}
@@ -96,6 +118,15 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
     for (const segment of chart.querySelectorAll(".result-wheel [data-chart-item]")) {
       segment.classList.toggle("result-selected", segment.dataset.chartItem === index);
     }
+  });
+
+  document.addEventListener("change", event => {
+    const selector = event.target.closest("select[data-chart-format]");
+    if (!selector || !Object.hasOwn(chartFormatNames, selector.value)) return;
+    const id = selector.dataset.chartFormat;
+    saveChartFormat(id, selector.value);
+    onFormatChange();
+    document.querySelector(`[data-chart-format="${id}"]`)?.focus({ preventScroll: true });
   });
 
   return { chartPatterns, resultChart };

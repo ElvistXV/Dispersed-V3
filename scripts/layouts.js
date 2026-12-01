@@ -1,6 +1,6 @@
 "use strict";
 
-// Fixed dashboard layouts. No saved client layouts or editing controls are loaded.
+// Fixed module layouts: no moving, resizing or saved layout overrides.
 window.dashboardLayouts = (() => {
   const defaultLayouts = {
     "mod-footprint": [
@@ -19,9 +19,9 @@ window.dashboardLayouts = (() => {
   function render(route, markup) {
     const layout = defaultLayouts[route];
     if (!layout) return markup;
-    const gridMarker = '<div class="grid dashboard-layout-grid">';
+    const marker = '<div class="grid dashboard-layout-grid">';
     const endMarker = '<!--dashboard-tiles-end-->';
-    const start = markup.indexOf(gridMarker);
+    const start = markup.indexOf(marker);
     const end = markup.indexOf(endMarker, start);
     if (start < 0 || end < 0) return markup;
     const tiles = layout.map(([id, width]) => {
@@ -30,7 +30,7 @@ window.dashboardLayouts = (() => {
         `class="card dashboard-tile c${width}" data-layout-id="${id}"`) : '';
     }).join('');
     const grid = route === 'mod-footprint'
-      ? '<div class="grid dashboard-layout-grid footprint-dashboard-grid">' : gridMarker;
+      ? '<div class="grid dashboard-layout-grid footprint-dashboard-grid">' : marker;
     return markup.slice(0, start) + grid + tiles + '</div>' + markup.slice(end + endMarker.length);
   }
   return { tile, render };

@@ -1470,7 +1470,7 @@
       ? `Selected locally: ${names.join(", ")}`
       : "No files selected.";
   });
-  views.settings = () => pageHeading("Settings", "Set your accessibility preferences.") + window.portalAccessibility.settings();
+  views.settings = window.companyBranding.page;
 
   // Resolve only routes declared in the view table.
   function renderRoute(options) {
@@ -1479,7 +1479,10 @@
       y: window.scrollY || 0
     };
     let route = (location.hash || "#overview").slice(1);
+    if (route === "branding") route = "settings";
     const page = route;
+    // Old customization links now open the ordinary module without editing controls.
+    if (route.startsWith("customize-mod-")) route = route.slice("customize-".length);
     if (!Object.hasOwn(views, route)) route = "overview";
     const keepView = options?.keepView || currentPage === page;
     currentPage = page;
@@ -1488,7 +1491,7 @@
       selectedCategories = null;
       activeScope = inventoryScope === "All scopes" ? null : inventoryScope;
     }
-    document.getElementById("nav").innerHTML = navigationLinks
+    document.getElementById("nav").innerHTML = window.companyBranding.navigation(navigationLinks)
       .map((link) => {
         const isActive = link[0] === route || (link[0] === "modules" && route.indexOf("mod") === 0);
         return `<a href="#${link[0]}"${isActive ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${navIcons[link[0]]}</svg>${link[1]}${link[0] === "inbox" ? '<span class="bd">3</span>' : ""}</a>`;
@@ -1511,7 +1514,8 @@
     const content = window.dashboardLayouts.render(route, views[route]());
     const app = document.getElementById("app");
     if (keepView) app.style.minHeight = app.offsetHeight + "px";
-    app.innerHTML = backToModules + content;
+    app.innerHTML = window.companyBranding.content(backToModules + content);
+    window.companyBranding.ready();
     watchMonthlyPlot();
     if (!keepView) window.scrollTo(0, 0);
     drawPathwayChart();
@@ -1562,6 +1566,7 @@
     });
     headerObserver.observe(header);
   }
+  document.addEventListener("company-brand-updated", renderRoute);
   window.addEventListener("hashchange", renderRoute);
   renderRoute();
 })();
