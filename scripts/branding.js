@@ -82,12 +82,7 @@ window.companyBranding = (() => {
     chart5: "Fifth chart series",
     chart6: "Sixth chart series"
   };
-  const escape = (value) =>
-    String(value).replace(
-      /[&<>"']/g,
-      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
-    );
-  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const { escapeHtml: escape, clone } = window.portalHelpers;
   function valid(input) {
     const result = clone(defaults);
     if (!input || typeof input !== "object") return result;
@@ -136,7 +131,7 @@ window.companyBranding = (() => {
     return result;
   }
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = window.portalHelpers.read(storageKey);
     if (saved?.settings) {
       active = valid(saved.settings);
       enabled = saved.enabled === true;
@@ -146,11 +141,57 @@ window.companyBranding = (() => {
   const style = document.createElement("style");
   style.id = "company-brand-overrides";
   document.head.appendChild(style);
-  const palette = document.getElementById("pal");
-  const companyOption = document.createElement("option");
-  companyOption.value = "company";
-  companyOption.textContent = "Company theme";
-  palette.appendChild(companyOption);
+  const accessibilityStorageKey = "dispersed-accessibility-v1";
+  const visionModes = {
+    standard: "Charcoal and rust (default)",
+    universal: "Colour-independent — patterns and labels",
+    protan: "Protanopia / protanomaly — red–green support",
+    deutan: "Deuteranopia / deuteranomaly — red–green support",
+    tritan: "Tritanopia / tritanomaly — blue–yellow support",
+    monochrome: "Monochrome — little or no colour vision"
+  };
+  let visionMode = "standard";
+  let visionMessage = "Changes apply immediately and are saved on this device.";
+
+  try {
+    const saved = window.portalHelpers.read(accessibilityStorageKey);
+    if (Object.hasOwn(visionModes, saved?.vision)) visionMode = saved.vision;
+    else if (window.portalHelpers.readText("dispersed-colorblind-mode-v1") === "true") visionMode = "universal";
+  } catch {}
+
+  function applyVisionMode() {
+    root.dataset.vision = visionMode;
+    if (visionMode === "standard") delete root.dataset.accessible;
+    else root.dataset.accessible = "true";
+  }
+
+  function accessibilitySettings() {
+    const options = Object.entries(visionModes)
+      .map(([value, label]) => `<option value="${value}"${value === visionMode ? " selected" : ""}>${label}</option>`)
+      .join("");
+    return `<section class="card accessibility-settings" aria-labelledby="accessibility-heading">
+      <h2 id="accessibility-heading">Accessibility</h2>
+      <label for="vision-mode">Colour vision support</label>
+      <select id="vision-mode" aria-describedby="vision-help">${options}</select>
+      <p id="vision-help" class="muted">Choose the display that works best for you. Every accessibility mode uses chart patterns, labelled legends and values you can read in tables. These settings take priority over brand colours.</p>
+      <p id="vision-status" class="muted" role="status">${escape(visionMessage)}</p>
+    </section>`;
+  }
+
+  document.addEventListener("change", (event) => {
+    if (event.target.id !== "vision-mode" || !Object.hasOwn(visionModes, event.target.value)) return;
+    visionMode = event.target.value;
+    applyVisionMode();
+    const saved = window.portalHelpers.write(accessibilityStorageKey, { version: 1, vision: visionMode });
+    visionMessage = saved ? `${visionModes[visionMode]} applied and saved on this device.`
+      : `${visionModes[visionMode]} applied for this session.`;
+    const status = document.getElementById("vision-status");
+    if (status) status.textContent = visionMessage;
+    renderPreview();
+  });
+
+  applyVisionMode();
+
   function rgb(hex) {
     return hex
       .slice(1)
@@ -254,77 +295,109 @@ window.companyBranding = (() => {
         "px minmax(0,1fr);}}";
     }
     style.textContent = css;
-    if (enabled) palette.value = "company";
     document.dispatchEvent(new Event("company-brand-updated"));
   }
   function persist() {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ enabled, settings: active }));
-      return "Brand saved on this device.";
-    } catch (_) {
-      return "Brand applied for this session. Browser storage is full or unavailable.";
-    }
+    return window.portalHelpers.write(storageKey, { enabled, settings: active })
+      ? "Brand saved on this device."
+      : "Brand applied for this session. Browser storage is full or unavailable.";
   }
+  function previewSettings() {
+    if (visionMode === "standard") return draft;
+    const tokens = {
+      primary: "--accent",
+      secondary: "--s2",
+      tertiary: "--s1",
+      background: "--bg",
+      surface: "--card",
+      text: "--text",
+      muted: "--muted",
+      header: "--head",
+      headerText: "--headtx",
+      border: "--line",
+      chart4: "--travel",
+      chart5: "--fleet",
+      chart6: "--waste"
+    };
+    const computed = getComputedStyle(root);
+    const settings = { ...draft };
+    for (const [field, token] of Object.entries(tokens)) {
+      let color = computed.getPropertyValue(token).trim();
+      if (/^#[0-9a-f]{3}$/i.test(color)) color = "#" + [...color.slice(1)].map((value) => value + value).join("");
+      if (/^#[0-9a-f]{6}$/i.test(color)) settings[field] = color;
+    }
+    return settings;
+  }
+
+  function syncColourFields(settings) {
+    const accessible = visionMode !== "standard";
+    for (const key of colorFields) {
+      const input = document.querySelector(`[data-brand-field="${key}"]`);
+      if (!input) continue;
+      input.value = settings[key];
+      input.disabled = accessible;
+      input.setAttribute("aria-describedby", "brand-colour-mode-note");
+    }
+    const note = document.getElementById("brand-colour-mode-note");
+    if (note)
+      note.textContent = accessible
+        ? `Showing ${visionModes[visionMode]} colours. To edit your original brand colours, choose Charcoal and rust (default) in Accessibility. Your original colours are preserved.`
+        : "Edit your brand colours here. Accessibility modes temporarily override these colours.";
+  }
+
   function renderPreview() {
     const box = document.getElementById("brand-preview");
     if (!box) return;
-    box.style.cssText =
-      "background:" +
-      draft.background +
-      ";color:" +
-      draft.text +
-      ";font-family:" +
-      JSON.stringify(draft.font) +
-      ",sans-serif;border-radius:" +
-      draft.radius +
-      "px";
-    box.innerHTML =
-      '<div style="background:' +
-      draft.header +
-      ";color:" +
-      draft.headerText +
-      ';padding:14px;">' +
-      (draft.showLogo
-        ? draft.logo
-          ? '<img src="' +
-            draft.logo +
-            '" alt="" style="width:' +
-            draft.logoWidth +
-            'px;max-width:100%;max-height:56px;object-fit:contain;vertical-align:middle;margin-right:10px;">'
-          : '<span aria-hidden="true" style="display:inline-block;margin-right:10px;">●</span>'
-        : "") +
-      "" +
-      (draft.showCompanyName ? "<strong>" + escape(draft.companyName) + "</strong>" : "") +
-      '</div><div style="padding:16px"><div style="background:' +
-      draft.surface +
-      ";border:1px solid " +
-      draft.border +
-      ";padding:16px;border-radius:" +
-      draft.radius +
-      'px">' +
-      '<strong>Carbon footprint</strong><p style="font-size:28px;margin:8px 0;">4,820 tCO₂e</p>' +
-      '<div style="display:flex;height:16px;margin-bottom:14px;"><span style="width:20%;background:' +
-      draft.tertiary +
-      '"></span><span style="width:13%;background:' +
-      draft.secondary +
-      '"></span><span style="width:67%;background:' +
-      draft.primary +
-      '"></span></div>' +
-      '<span style="display:inline-block;padding:8px 12px;border-radius:6px;background:' +
-      draft.primary +
-      ";color:" +
-      onColor(draft.primary) +
-      '">View inventory</span></div></div>';
+    const settings = previewSettings();
+    syncColourFields(settings);
+    const heading = document.getElementById("brand-preview-heading");
+    if (heading) heading.textContent = visionMode === "standard" ? "Draft preview" : "Accessibility preview";
+    const modeNote = document.getElementById("brand-preview-mode");
+    if (modeNote)
+      modeNote.textContent =
+        visionMode === "standard" ? "Showing your draft brand colours." : `Showing ${visionModes[visionMode]}.`;
+
+    box.style.cssText = `background:${settings.background};color:${settings.text};font-family:${JSON.stringify(settings.font)},sans-serif;border-radius:${settings.radius}px`;
+    const logo = settings.showLogo
+      ? settings.logo
+        ? `<img src="${settings.logo}" alt="" style="width:${settings.logoWidth}px;max-width:100%;max-height:56px;object-fit:contain;vertical-align:middle;margin-right:10px;">`
+        : '<span aria-hidden="true" style="display:inline-block;margin-right:10px;">●</span>'
+      : "";
+    const series = [settings.tertiary, settings.secondary, settings.primary];
+    const shares = [20, 13, 67];
+    const segments = series
+      .map(
+        (color, index) =>
+          `<span class="brand-preview-segment" data-preview-series="${index}" style="width:${shares[index]}%;background-color:${color};color:${onColor(color)}">${index + 1}</span>`
+      )
+      .join("");
+    const legend = series
+      .map(
+        (color, index) =>
+          `<span><i class="brand-preview-segment" data-preview-series="${index}" style="background-color:${color}"></i>Scope ${index + 1} · ${shares[index]}%</span>`
+      )
+      .join("");
+    box.innerHTML = `<div style="background:${settings.header};color:${settings.headerText};padding:14px;">${logo}${settings.showCompanyName ? `<strong>${escape(settings.companyName)}</strong>` : ""}</div>
+      <div style="padding:16px"><div style="background:${settings.surface};border:1px solid ${settings.border};padding:16px;border-radius:${settings.radius}px">
+      <strong>Carbon footprint</strong><p style="font-size:28px;margin:8px 0;">4,820 tCO₂e</p>
+      <div class="brand-preview-bars" role="img" aria-label="Sample split: Scope 1, 20%; Scope 2, 13%; Scope 3, 67%">${segments}</div>
+      <div class="brand-preview-legend">${legend}</div>
+      <span style="display:inline-block;padding:8px 12px;border-radius:6px;background:${settings.primary};color:${onColor(settings.primary)}">View inventory</span></div></div>`;
+
     const warnings = [];
-    if (contrast(draft.text, draft.surface) < 4.5) warnings.push("Body text and card surface need more contrast.");
-    if (contrast(draft.headerText, draft.header) < 4.5) warnings.push("Header text and background need more contrast.");
+    if (contrast(settings.text, settings.surface) < 4.5)
+      warnings.push("Body text and card surface need more contrast.");
+    if (contrast(settings.headerText, settings.header) < 4.5)
+      warnings.push("Header text and background need more contrast.");
     document.getElementById("brand-contrast").textContent = warnings.length
       ? warnings.join(" ")
-      : "Text contrast meets the 4.5:1 check for body and header text.";
+      : "Text contrast meets the 4.5:1 check for the colours shown in this preview.";
   }
+
   function page() {
     return (
       '<div class="top"><div><h1>Settings</h1><p class="sub">Manage your company’s branding and appearance.</p></div><a class="btn g" href="#modules">Back to Modules</a></div>' +
+      accessibilitySettings() +
       '<p id="brand-message" role="status">' +
       escape(transientMessage) +
       '</p><div class="brand-workspace"><section class="card">' +
@@ -335,7 +408,7 @@ window.companyBranding = (() => {
       '<label for="brand-font">Brand font</label><input id="brand-font" type="file" accept=".woff,.woff2,.ttf,.otf"><p class="muted">' +
       escape(draft.fontName || "Optional font file, up to 2 MB. Use a font you are licensed to use.") +
       "</p>" +
-      '<h2>2. Theme settings</h2><label>Company name<input data-brand-field="companyName" maxlength="60" value="' +
+      '<h2>2. Theme settings</h2><p id="brand-colour-mode-note" class="muted"></p><label>Company name<input data-brand-field="companyName" maxlength="60" value="' +
       escape(draft.companyName) +
       '"></label>' +
       '<fieldset class="brand-visibility"><legend>Header identity</legend><label><input type="checkbox" data-brand-field="showLogo"' +
@@ -406,7 +479,7 @@ window.companyBranding = (() => {
         .join("") +
       "" +
       '<div class="brief-toolbar"><button class="btn" data-brand-apply>Apply brand</button><button class="btn g" data-brand-export>Export settings</button><button class="btn g" data-brand-reset>Reset branding</button></div></section>' +
-      '<section class="card brand-preview-panel"><h2>Draft preview</h2><div id="brand-preview"></div><p id="brand-contrast" class="muted" role="status"></p><p class="muted">Branding saves in this browser. Export settings to reuse your brand on another device.</p></section></div>'
+      '<section class="card brand-preview-panel"><h2 id="brand-preview-heading">Draft preview</h2><p id="brand-preview-mode" class="muted"></p><div id="brand-preview"></div><p id="brand-contrast" class="muted" role="status"></p><p class="muted">Branding saves in this browser. Export settings to reuse your brand on another device.</p></section></div>'
     );
   }
   function refreshPage() {
@@ -499,6 +572,7 @@ window.companyBranding = (() => {
   document.addEventListener("input", (event) => {
     const key = event.target.dataset?.brandField;
     if (key) {
+      if (visionMode !== "standard" && colorFields.includes(key)) return;
       draft = valid({ ...draft, [key]: event.target.type === "checkbox" ? event.target.checked : event.target.value });
       renderPreview();
     }
@@ -573,11 +647,7 @@ window.companyBranding = (() => {
       enabled = false;
       draft = clone(defaults);
       style.textContent = "";
-      palette.value = "";
-      try {
-        localStorage.removeItem(storageKey);
-      } catch (_) {}
-      root.removeAttribute("data-p");
+      window.portalHelpers.remove(storageKey);
       renderLogo();
       transientMessage = "Default branding restored.";
       document.dispatchEvent(new Event("company-brand-updated"));
@@ -595,20 +665,6 @@ window.companyBranding = (() => {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   });
-  function paletteChange(value) {
-    if (value === "company") {
-      active ||= valid(draft);
-      enabled = true;
-      activate();
-      persist();
-      return;
-    }
-    enabled = false;
-    style.textContent = "";
-    persist();
-    if (value) root.dataset.p = value;
-    else root.removeAttribute("data-p");
-  }
   function navigation(items) {
     return active?.navigation
       ? items.flatMap((item) => {
@@ -629,5 +685,5 @@ window.companyBranding = (() => {
   }
   if (enabled && active) activate();
   else renderLogo();
-  return { page, ready, paletteChange, navigation, content };
+  return { page, ready, navigation, content, accessibilitySettings };
 })();
