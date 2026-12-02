@@ -907,7 +907,7 @@
         value: ((value / actualEmissions[inventoryYear]) * total) / divisor
       }));
     const max = Math.max(...values.map((item) => item.value), 1);
-    return `<div class="kpi-history" aria-label="Annual ${unit} comparison">${values.map((item) => `<div><span>${number(item.value, 1)}</span><i style="height:${(item.value / max) * 60}px"></i><small>${item.year}</small></div>`).join("")}</div>`;
+    return `<div class="kpi-history" aria-label="Annual ${unit} comparison">${values.map((item) => `<div><span>${number(item.value, 1)}</span><i style="--bar-ratio:${item.value / max};height:calc(var(--bar-ratio) * var(--fitted-history-bar-height, var(--history-bar-height, 60px)))"></i><small>${item.year}</small></div>`).join("")}</div>`;
   }
   function rankedHotspots(records) {
     return records.filter(item => item.emissions > 0).sort((a, b) => b.emissions - a.emissions).slice(0, 5);
@@ -1473,6 +1473,8 @@
   });
   views.settings = window.companyBranding.page;
   views.clients = window.portalAccounts.manage;
+  const allProjects = views.modules;
+  views.modules = allProjects;
   navigationLinks.push(["clients", "Client management"]);
   navIcons.clients = navIcons.modules;
   window.portalAccounts.init(moduleLinks, () => renderRoute());
@@ -1486,8 +1488,8 @@
     let route = (location.hash || "#overview").slice(1);
     if (route === "branding") route = "settings";
     const page = route;
-    // Old customization links now open the ordinary module without editing controls.
-    if (route.startsWith("customize-mod-")) route = route.slice("customize-".length);
+    const editingRoute = window.moduleLayout.editingRoute(route);
+    if (editingRoute) route = editingRoute;
     if (!Object.hasOwn(views, route)) route = "overview";
     if (!window.portalAccounts.allowed(route)) route = "overview";
     window.portalAccounts.toolbar();
@@ -1524,6 +1526,9 @@
     if (keepView) app.style.minHeight = app.offsetHeight + "px";
     app.innerHTML = window.companyBranding.content(backToModules + content);
     if (!window.portalAccounts.isManagement()) app.innerHTML = window.portalAccounts.companyContent(app.innerHTML);
+    const canEditLayout = window.portalAccounts.isManagement();
+    window.moduleLayout.mount(app, route, canEditLayout && editingRoute === route,
+      () => renderRoute({ keepView: true }), canEditLayout);
     window.portalAccounts.applyCompanyView(app, route);
     window.companyBranding.ready();
     watchMonthlyPlot();

@@ -1079,28 +1079,28 @@ main { container: portal-main / inline-size; }
 
 .module-layout-help, .module-layout-status { margin-bottom: 12px; }
 .module-card-grid {
-  display: grid;
-  grid-template-columns: repeat(100, minmax(0, 1fr));
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   margin: 0 0 16px;
+  container: module-grid / inline-size;
 }
-.module-card-slot { position: relative; display: flex; min-width: 0; padding: 6px; grid-column: span var(--module-width); }
+.module-card-slot {
+  position: relative; display: flex; min-width: 0; padding: 6px 20px 6px 6px;
+  flex: 0 0 min(100%, max(260px, var(--module-width)));
+}
 .module-card-slot > .card { width: 100%; min-width: 0; }
-[data-layout-editing] .module-card-slot { padding: 38px 6px 6px; }
+[data-layout-editing] .module-card-slot { padding-block: 38px 32px; }
 .module-layout-handle {
   position: absolute; z-index: 1; touch-action: none; user-select: none;
   border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--card);
 }
 .module-handle-move { top: 6px; left: 10px; padding: 4px 10px; cursor: grab; }
-.module-handle-left, .module-handle-right {
+.module-handle-right {
   top: 50%; width: 24px; min-height: 40px; padding: 0; cursor: ew-resize;
 }
-.module-handle-left { left: 10px; }
-.module-handle-right { right: 10px; }
+.module-handle-right { right: 0; }
 .module-card-dragging > .card { outline: 2px solid var(--accent); }
-@media (max-width: 600px) {
-  .module-card-grid:not([data-layout-editing]) .module-card-slot { grid-column: span 100; }
-}
 
 .result-chart-detail h4 { margin: 0; }
 .module-layout-status:empty { margin: 0; }
@@ -1160,7 +1160,6 @@ main { container: portal-main / inline-size; }
 [data-summary-card] > .dashboard-tile-content {
   min-height: 0;
   overflow: auto;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 [data-summary-card] > .dashboard-tile-content > * { flex-shrink: 0; }
@@ -1175,7 +1174,12 @@ main { container: portal-main / inline-size; }
 }
 [data-summary-card]:is([data-layout-id="E1"], [data-layout-id="E5"]) .kpi-history {
   margin-top: auto;
-  flex-shrink: 0;
+  flex: 1 0 84px;
+  min-height: 84px;
+  container-type: size;
+}
+[data-summary-card] .kpi-history i {
+  --fitted-history-bar-height: clamp(30px, calc(100cqh - 48px), var(--history-bar-height, 60px));
 }
 
 /* Keep the default footprint rows together at widths that can fit both cards. */
@@ -1209,19 +1213,6 @@ main { container: portal-main / inline-size; }
   .combined-emissions-scope { grid-column: 2; min-width: 0; width: clamp(220px, 32cqw, 360px); border-block-start: 0; border-inline-start: 1px solid var(--line); padding: 0 0 0 16px; }
 }
 
-[data-layout-editing] .module-card-slot { padding-bottom: 32px; }
-.module-handle-bottom {
-  bottom: 4px; left: 50%; transform: translateX(-50%);
-  min-width: 44px; height: 24px; padding: 0; cursor: ns-resize;
-}
-.module-card-slot[style*="--module-height"] > .card {
-  height: var(--module-height);
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-}
-
 /* A light visual refresh using the existing brand tokens. */
 header { box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .btn { letter-spacing: -.005em; }
@@ -1247,3 +1238,69 @@ header { box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .module-locked h2, .module-locked > p { color: #555; }
 .module-lock-badge { display: inline-flex; align-items: center; gap: 6px; background: #e2e2e2; color: #444; padding: 6px 10px; border-radius: 20px; font-size: 13px; white-space: nowrap; }
 .module-locked .module-unlock-message { font-weight: 600; }
+
+/* Resized chart dimensions follow the card while maintaining legible content. */
+.module-card-slot > .card { padding: clamp(12px, 2.4cqw, 24px); }
+.module-handle-bottom {
+  bottom: 4px; left: 50%; transform: translateX(-50%);
+  min-width: 44px; height: 24px; padding: 0; cursor: ns-resize;
+}
+.module-handle-corner {
+  right: 2px; bottom: 4px; width: 26px; height: 24px; padding: 0; cursor: nwse-resize;
+}
+.module-layout-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.module-card-slot[data-sized-height] {
+  --history-bar-height: clamp(42px, calc(var(--module-height) * .28), 240px);
+  --module-plot-height: clamp(120px, calc(var(--module-height) * .46), 540px);
+}
+.module-card-slot[data-sized-height] > .card {
+  height: var(--module-height);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* The fixed-height summary layout already has its own scrolling region. */
+.module-card-slot[data-sized-height] > .card[data-summary-card] {
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, auto);
+}
+.module-card-slot > .card > * { min-width: 0; flex-shrink: 0; }
+.module-card-slot .tw, .module-card-slot .timeline-scroll,
+.module-card-slot .waterfall-scroll { max-width: 100%; overflow-x: auto; }
+.module-card-slot .waterfall-chart { min-width: 440px; }
+.module-card-slot .trk { height: clamp(8px, 2.5cqw, 15px); }
+.module-card-slot[data-sized-height] .waterfall-chart { max-height: var(--module-plot-height); }
+.module-card-slot[data-sized-height] .cw {
+  flex: none;
+  min-height: 0;
+  height: var(--module-plot-height);
+}
+.module-card-slot[data-sized-height] #monthly-plot {
+  aspect-ratio: auto;
+  height: var(--module-plot-height);
+  max-height: none;
+}
+.module-card-slot[data-sized-height] .annual-trend-chart {
+  height: var(--module-plot-height);
+  max-height: none;
+}
+.module-card-slot[data-sized-height] :is(.result-wheel, .quality-donut) {
+  max-width: var(--module-plot-height);
+  height: auto;
+}
+@container module-grid (max-width: 540px) {
+  .module-card-slot { flex-basis: 100%; }
+  .module-handle-right, .module-handle-corner { display: none; }
+}
+
+/* Keep overflow reachable by scrolling without drawing scrollbars inside cards. */
+:is([data-summary-card] > .dashboard-tile-content, [data-summary-card] .dashboard-tile-footer,
+    .module-card-slot[data-sized-height] > .card,
+    .module-card-slot :is(.tw, .timeline-scroll, .waterfall-scroll)) {
+  scrollbar-width: none;
+}
+:is([data-summary-card] > .dashboard-tile-content, [data-summary-card] .dashboard-tile-footer,
+    .module-card-slot[data-sized-height] > .card,
+    .module-card-slot :is(.tw, .timeline-scroll, .waterfall-scroll))::-webkit-scrollbar {
+  display: none;
+}

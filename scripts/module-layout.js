@@ -1,7 +1,7 @@
 "use strict";
 
 window.moduleLayout = (() => {
-  const supported = new Set(["mod-lca", "mod-footprint", "mod-roadmap"]);
+  const supported = new Set(["mod-lca", "mod-footprint", "mod-roadmap", "mod-cockpit"]);
   const prefix = "customize-";
   const cached = new Map();
 
@@ -18,18 +18,31 @@ window.moduleLayout = (() => {
       : "dispersed-module-layout-" + route;
   }
 
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, Math.round(value)));
+  const widthLimit = value => clamp(value, 25, 100);
+  const heightLimit = value => clamp(value, 240, 1200);
+
+  function setSize(slot, width, height) {
+    slot.style.setProperty("--module-width", widthLimit(width) + "%");
+    if (Number.isFinite(height)) {
+      slot.style.setProperty("--module-height", heightLimit(height) + "px");
+      slot.dataset.sizedHeight = "";
+    }
+  }
+
   function preferences(route) {
     if (cached.has(route)) return cached.get(route);
     const existing = window.portalHelpers.read(layoutKey(route));
-    // Keep saved card order, but ignore all previously saved sizes.
-    const layout = Array.isArray(existing) ? existing.map(item => ({ id: item?.id })) : [];
+    const layout = Array.isArray(existing) ? existing.filter(item => typeof item?.id === "string") : [];
     cached.set(route, layout);
     return layout;
   }
 
   function save(route, grid, status) {
     const layout = [...grid.children].map(slot => ({
-      id: slot.dataset.moduleCard
+      id: slot.dataset.moduleCard,
+      width: parseFloat(slot.style.getPropertyValue("--module-width")),
+      height: parseFloat(slot.style.getPropertyValue("--module-height")) || undefined
     }));
     cached.set(route, layout);
     status.textContent = window.portalHelpers.write(layoutKey(route), layout)
@@ -59,7 +72,7 @@ window.moduleLayout = (() => {
       heading.textContent = "Customize " + heading.textContent;
       const instructions = document.createElement("p");
       instructions.className = "module-layout-help";
-      instructions.textContent = "Drag Move to rearrange cards, or focus Move and use the arrow keys. Card sizes are fixed. Changes save when you release.";
+      instructions.textContent = "Drag Move to rearrange cards. Drag the right edge for width, the bottom edge for height, or the corner for both. You can also focus a handle and use the arrow keys. Changes save when you release.";
       heading.closest(".top").after(instructions);
     }
 
@@ -70,7 +83,8 @@ window.moduleLayout = (() => {
       slot.className = "module-card-slot";
       slot.dataset.moduleCard = id;
       const span = [4, 6, 8, 12].find(value => card.classList.contains("c" + value)) || 12;
-      slot.style.setProperty("--module-width", nominalWidth(span));
+      const saved = layout.find(item => item.id === id);
+      setSize(slot, Number.isFinite(saved?.width) ? saved.width : nominalWidth(span), saved?.height);
       byId.set(id, slot);
       if (editing) addHandles(slot, card.querySelector("h2, h3")?.textContent || "card");
     });
@@ -107,11 +121,10 @@ window.moduleLayout = (() => {
     reset.type = "button";
     reset.className = "btn g s module-reset-layout";
     reset.textContent = "Reset layout";
-    reset.title = "Restore the original card order for this module";
+    reset.title = "Restore the original card sizes and order for this module";
     reset.addEventListener("click", () => {
       cached.set(route, []);
-      let persisted = window.dashboardLayouts?.restoreDefaults(route) ?? true;
-      persisted = window.portalHelpers.remove(layoutKey(route)) && persisted;
+      const persisted = window.portalHelpers.remove(layoutKey(route));
       redraw();
       app.querySelector(".module-layout-status").textContent = persisted
         ? "Default layout restored."
@@ -123,7 +136,10 @@ window.moduleLayout = (() => {
 
   const nominalWidth = span => Math.round(span / 12 * 100);
   function addHandles(slot, title) {
-    const handles = [["move", "Move", "Move"]];
+    const handles = [
+      ["move", "Move", "Move"], ["right", "Resize width", "↔"],
+      ["bottom", "Resize height", "↕"], ["corner", "Resize width and height", "⤡"]
+    ];
     for (const [action, label, text] of handles) {
       const handle = document.createElement("button");
       handle.type = "button";
@@ -131,6 +147,7 @@ window.moduleLayout = (() => {
       handle.dataset.moduleHandle = action;
       handle.textContent = text;
       handle.setAttribute("aria-label", label + " · " + title);
+      handle.title = label;
       slot.append(handle);
     }
   }
@@ -168,7 +185,7 @@ window.moduleLayout = (() => {
 
     grid.addEventListener("pointerdown", event => {
       const handle = event.target.closest("[data-module-handle]");
-      if (!handle || handle.dataset.moduleHandle !== "move" || event.button !== 0 || drag) return;
+      if (!handle || event.button !== 0 || drag) return;
       const slot = handle.closest(".module-card-slot");
       const gridWidth = grid.getBoundingClientRect().width;
       if (!gridWidth) return;
@@ -177,10 +194,11 @@ window.moduleLayout = (() => {
       const bounds = slot.getBoundingClientRect();
       drag = {
         slot, action: handle.dataset.moduleHandle, pointerId: event.pointerId,
-        x: event.clientX, width: Number(slot.style.getPropertyValue("--module-width")),
+        x: event.clientX, width: (bounds.width / gridWidth) * 100,
         y: event.clientY, height: slot.querySelector(".card").getBoundingClientRect().height,
         gridWidth, lastTarget: null, grabX: event.clientX - bounds.left, grabY: event.clientY - bounds.top
       };
+      handle.focus({ preventScroll: true });
       grid.setPointerCapture(event.pointerId);
       if (drag.action === "move") slot.classList.add("module-card-moving");
       slot.classList.add("module-card-dragging");
@@ -190,6 +208,13 @@ window.moduleLayout = (() => {
     grid.addEventListener("pointermove", event => {
       if (!drag || event.pointerId !== drag.pointerId) return;
       const { slot, action } = drag;
+      if (action !== "move") {
+        const width = action === "bottom" ? parseFloat(slot.style.getPropertyValue("--module-width"))
+          : drag.width + (event.clientX - drag.x) / drag.gridWidth * 100;
+        const height = action === "right" ? undefined : drag.height + event.clientY - drag.y;
+        setSize(slot, width, height);
+        return;
+      }
       const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".module-card-slot");
       if (target?.parentElement === grid && target !== slot && target !== drag.lastTarget) {
         animateMovement(() => {
@@ -225,7 +250,10 @@ window.moduleLayout = (() => {
     grid.addEventListener("keydown", event => {
       const handle = event.target.closest("[data-module-handle]");
       const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-      if (!handle || handle.dataset.moduleHandle !== "move" || !direction) return;
+      if (!handle || !direction) return;
+      const action = handle.dataset.moduleHandle;
+      const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+      if ((action === "right" && !horizontal) || (action === "bottom" && horizontal)) return;
       event.preventDefault();
       const slot = handle.closest(".module-card-slot");
       if (handle.dataset.moduleHandle === "move") {
@@ -236,6 +264,10 @@ window.moduleLayout = (() => {
           else neighbour.after(slot);
         });
         handle.focus({ preventScroll: true });
+      } else {
+        const width = parseFloat(slot.style.getPropertyValue("--module-width"));
+        const height = slot.querySelector(".card").getBoundingClientRect().height;
+        setSize(slot, width + (horizontal ? direction * 5 : 0), horizontal ? undefined : height + direction * 32);
       }
       save(route, grid, status);
     });

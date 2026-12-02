@@ -92,6 +92,14 @@ window.portalAccounts = (() => {
       </section>`}`;
   }
 
+  function companyProjects() {
+    const target = company();
+    return `${window.portalHelpers.pageHeading(escape(target.name), "Available modules · Sample portal")}
+      <div class="grid">${modules.map(([id, name]) =>
+        `<section class="card c6"><h2>${name}</h2>${allowed(id) ? `<a class="btn g s" href="#${id}">Open module</a>` : `<span class="pill">Locked · Not included in your service</span>`}</section>`).join("")
+        || '<p class="c12">No modules are unlocked for this company yet.</p>'}</div>`;
+  }
+
   function applyCompanyView(app, route) {
     if (isManagement()) return;
     for (const [id, module, , selector] of chartControls) {
@@ -164,9 +172,7 @@ window.portalAccounts = (() => {
         if (companies.some(item => item.name.toLowerCase() === name.toLowerCase())) {
           message = "A company with that name already exists.";
         } else {
-          let nextCompanyNumber = 1;
-          while (companies.some(item => item.id === "company-" + nextCompanyNumber)) nextCompanyNumber++;
-          selected = "company-" + nextCompanyNumber;
+          selected = "company-" + crypto.randomUUID();
           companies.push({ id: selected, name, modules: [], charts: {} });
           save("Company added. Choose its modules and charts.");
         }
@@ -192,5 +198,5 @@ window.portalAccounts = (() => {
     return markup.replaceAll("Demo Manufacturing B.V.", name).replaceAll("Demo Manufacturing", name);
   }
 
-  return { companyContent, init, toolbar, manage, applyCompanyView, isManagement, allowed, chartFormat };
+  return { companyContent, init, toolbar, manage, companyProjects, applyCompanyView, isManagement, allowed, chartFormat };
 })();

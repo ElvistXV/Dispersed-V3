@@ -1,6 +1,6 @@
 "use strict";
 
-// Fixed module layouts: no moving, resizing or saved layout overrides.
+// Default dashboard layouts, used before any module customizations.
 window.dashboardLayouts = (() => {
   const defaultLayouts = {
     "mod-footprint": [
