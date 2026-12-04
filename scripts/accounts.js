@@ -4,7 +4,7 @@ window.portalAccounts = (() => {
   const storageKey = "dispersed-accounts-v1";
   const chartControls = [
     ["life-cycle", "mod-lca", "Life-cycle impact", "[data-result-chart='life-cycle']", true],
-    ["hotspots", "mod-footprint", "Top 5 hotspots", "[data-result-chart='hotspots']", true],
+    ["hotspots", "mod-footprint", "Top 5 emissions sources", "[data-result-chart='hotspots']", true],
     ["initiatives", "mod-roadmap", "Initiatives by impact", "[data-result-chart='initiatives']", true],
     ["trend", "mod-footprint", "Annual and monthly emissions", ".combined-emissions-trend", false],
     ["scope", "mod-footprint", "Scope split donut", ".combined-emissions-scope", false],
@@ -71,7 +71,7 @@ window.portalAccounts = (() => {
         <form id="add-portal-company"><label>Company name <input name="companyName" maxlength="80" required></label>
           <button class="btn s g" type="submit">Add company</button></form>
         ${!target ? `<p>No companies yet. Add your first client above.</p><p role="status">${escape(message)}</p></section>` : `
-        <h2>${escape(target.name)}</h2><p class="muted">Use the Company dropdown in the header to switch companies.</p>
+        <h2>Company settings</h2><label for="client-settings-company">Select company</label><select id="client-settings-company">${companyOptions(target.id)}</select>
         <form id="company-access-form">
           <fieldset><legend>Unlocked modules</legend>
             ${modules.map(([id, label]) => `<label><input type="checkbox" name="module" value="${id}"${target.modules.includes(id) ? " checked" : ""}> ${label}</label>`).join("")}
@@ -141,7 +141,8 @@ window.portalAccounts = (() => {
         switchAccount(event.target.value);
         return;
       }
-      if (event.target.id !== "portal-company" || !companies.some(item => item.id === event.target.value)) return;
+      const selector = event.target.id;
+      if (!["portal-company", "client-settings-company"].includes(selector) || !companies.some(item => item.id === event.target.value)) return;
       selected = event.target.value;
       if (isManagement()) {
         save("");
@@ -149,7 +150,7 @@ window.portalAccounts = (() => {
       } else {
         switchAccount(selected);
       }
-      document.getElementById("portal-company").focus({ preventScroll: true });
+      document.getElementById(selector)?.focus({ preventScroll: true });
     });
     document.addEventListener("click", event => {
       if (isManagement() && event.target.closest("#preview-company")) switchAccount(selected);

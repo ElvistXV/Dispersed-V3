@@ -37,33 +37,56 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
     window.portalHelpers.writeText("dispersed-chart-format-" + id, format);
   }
 
-  function circularResultChart(id, rows, colours, percentOf, format, unit) {
-    const radius = 56;
-    const center = 60;
-    const point = fraction => {
+  let animatingChart = "";
+
+  function circularResultChart(id, rows, colours, percentOf, format, unit, total) {
+    function point(fraction, radius) {
       const angle = fraction * 2 * Math.PI - Math.PI / 2;
-      return [center + radius * Math.cos(angle), center + radius * Math.sin(angle)].join(" ");
-    };
+      return [60 + radius * Math.cos(angle), 60 + radius * Math.sin(angle)];
+    }
+
     let start = 0;
+    const labels = [];
     const slices = rows.map(([, value], index) => {
-      const fraction = percentOf(value) / 100;
+      const percent = percentOf(value);
+      const fraction = percent / 100;
       if (fraction <= 0) return "";
       const end = Math.min(1, start + fraction);
       const paint = `class="result-chart-fill" fill="${colours[index]}" style="--result-pattern:url(#cb-${id}-${index})" data-chart-item="${index}"`;
       const slice = fraction === 1
         ? `<circle cx="60" cy="60" r="56" ${paint}/>`
-        : `<path d="M 60 60 L ${point(start)} A 56 56 0 ${fraction > 0.5 ? 1 : 0} 1 ${point(end)} Z" ${paint}/>`;
+        : `<path d="M 60 60 L ${point(start, 56).join(" ")} A 56 56 0 ${fraction > 0.5 ? 1 : 0} 1 ${point(end, 56).join(" ")} Z" ${paint}/>`;
+
+      // Very narrow slices show their exact share in the legend.
+      if (percent >= 6) {
+        const radius = format === "donut" ? 45 : 40;
+        const [x, y] = format === "pie" && fraction === 1 ? [60, 60] : point((start + end) / 2, radius);
+        const label = `${number(percent, 1)}%`;
+        const width = label.length * 4 + 5;
+        labels.push(`<g class="result-slice-label" transform="translate(${x} ${y})">
+          <rect x="${-width / 2}" y="-5.5" width="${width}" height="11" rx="3"/>
+          <text text-anchor="middle" dominant-baseline="central">${label}</text>
+        </g>`);
+      }
       start = end;
       return slice;
     }).join("");
+
+    const mask = animatingChart === id ? `<mask id="reveal-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+      <circle class="result-wheel-reveal" cx="60" cy="60" r="30" pathLength="100" fill="none" stroke="white" stroke-width="61" transform="rotate(-90 60 60)"/>
+    </mask>` : "";
+    const maskRef = mask ? ` mask="url(#reveal-${id})"` : "";
+    const center = format === "donut" ? `<circle cx="60" cy="60" r="33" fill="var(--card)"/>
+      <text class="result-wheel-total" x="60" y="59" text-anchor="middle">${number(total, 1)}</text>
+      <text class="result-wheel-unit" x="60" y="72" text-anchor="middle">${unit}</text>` : "";
+
     const legend = rows.map(([label, value], index) =>
       `<li><button type="button" data-chart-item="${index}" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect class="result-chart-fill" width="20" height="20" rx="2"
         fill="${colours[index]}" style="--result-pattern:url(#cb-${id}-${index})"/></svg>
-        <span>${label}</span><strong>${number(value, 1)} ${unit} · ${number(percentOf(value), 1)}%</strong></button></li>`
+        <span>${label}</span><strong>${number(value, 1)} ${unit} <small>${number(percentOf(value), 1)}%</small></strong></button></li>`
     ).join("");
     return `<div class="result-chart-graphic"><svg class="result-wheel" viewBox="0 0 120 120" aria-hidden="true">
-      ${chartPatterns(id, colours)}${slices}
-      ${format === "donut" ? '<circle cx="60" cy="60" r="33" fill="var(--card)"/>' : ""}</svg>
+      ${chartPatterns(id, colours)}${mask}<g${maskRef}>${slices}</g>${center}<g${maskRef}>${labels.join("")}</g></svg>
       <ul class="result-chart-legend">${legend}</ul></div>`;
   }
 
@@ -72,8 +95,10 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
     const total = rows.reduce((sum, [, value]) => sum + value, 0);
     const share = value => total ? value / total * 100 : 0;
     const colours = rows.map(([, , colour], index) => colour || `var(${chartColours[index % chartColours.length]})`);
+    const shareLabel = id === "hotspots" ? "Share of emissions shown" : "Share of total";
+    const shareBasis = id === "hotspots" ? "emissions shown" : "the values shown";
     const table = detailsTable || renderTable(
-      ["Category", unit, "Share of total"],
+      ["Category", unit, shareLabel],
       rows.map(([label, value]) => [label, number(value, 1), number(share(value), 1) + "%"]),
       [1, 2]
     );
@@ -89,11 +114,11 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
           <strong>${number(value, 1)} ${unit} · ${number(share(value), 1)}%</strong></button>`
       ).join("") + "</div>";
     } else {
-      visual = circularResultChart(id, rows, colours, share, format, unit);
+      visual = circularResultChart(id, rows, colours, share, format, unit, total);
     }
     const interactive = total > 0 && format !== "table";
     const details = rows.map(([label, value, , context], index) => `<template data-result-detail="${index}">
-      <h4>${label}</h4><p>${number(value, 1)} ${unit} · ${number(share(value), 1)}% of the values shown.</p>
+      <h4>${label}</h4><p>${number(value, 1)} ${unit} · ${number(share(value), 1)}% of ${shareBasis}.</p>
       ${context ? `<p>${context}</p>` : ""}</template>`).join("");
     return `<div class="result-chart" data-result-chart="${id}">
       <label>Display <select data-chart-format="${id}">${chartOptions(format)}</select></label>
@@ -126,7 +151,12 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
     if (!selector || !Object.hasOwn(chartFormatNames, selector.value)) return;
     const id = selector.dataset.chartFormat;
     saveChartFormat(id, selector.value);
-    onFormatChange();
+    animatingChart = selector.dataset.chartFormat;
+    try {
+      onFormatChange();
+    } finally {
+      animatingChart = "";
+    }
     document.querySelector(`[data-chart-format="${id}"]`)?.focus({ preventScroll: true });
   });
 

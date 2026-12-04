@@ -20,19 +20,17 @@
   function categoryTooltip(category, total = 845, year = 2025) {
     return `<b>${category.name} · ${category.scope}</b><br>${category.emissions} tCO2e in ${year} (${Math.round((category.emissions / total) * 100)}% of total)<br>Data: ${category.quality}<br><span style="opacity:.8">${category.note}</span>`;
   }
-  function sourceBars() {
-    return categories
-      .map((c) =>
-        bar(
-          c.name + " (" + c.scope + ")",
-          (c.emissions / actualEmissions[2025]) * 100,
-          c.colour,
-          emissionsValue(c.emissions, c.quality === "Estimated"),
-          0,
-          categoryTooltip(c)
-        )
-      )
-      .join("");
+  function emissionsRow(label, value, colour, tooltip) {
+    return `<div class="row emissions-row"${tooltip ? " " + tooltipAttributes(tooltip) : ""}><span class="l"><i class="emissions-dot" style="background:${colour}" aria-hidden="true"></i>${label}</span><span class="val">${value}</span></div>`;
+  }
+
+  function sourceRows() {
+    return categories.map(category => emissionsRow(
+      `${category.name} (${category.scope})`,
+      emissionsValue(category.emissions, category.quality === "Estimated"),
+      category.colour,
+      categoryTooltip(category)
+    )).join("");
   }
   function estimateMonthlyBreakdown() {
     const breakdown = monthlyTotals.map((total, monthIndex) =>
@@ -312,20 +310,6 @@
   function emissionsValue(value, estimated = false) {
     return `${value}${estimated ? " est." : ""}<small>${((value / actualEmissions[2025]) * 100).toFixed(1)}% of total</small>`;
   }
-  function renderEmissionsReference() {
-    const actual = actualEmissions[2025];
-    const target = targetEmissions[2025];
-    const gap = actual - target;
-    const maximum = actualEmissions[2023];
-    return `<section class="card c12 emissions-reference" aria-labelledby="emissions-reference-title">
-      <h2 id="emissions-reference-title">How do these emissions compare with the target?</h2>
-      <p><strong>Lower emissions are better</strong> when comparing the same activities and reporting boundary. The 2025 total is <strong>${actual} tCO2e</strong>; the illustrative 2025 target path is <strong>${target} tCO2e</strong>.</p>
-      <div>${pill(gap > 0 ? "warn" : "ok", gap > 0 ? "!" : "✓", `${Math.abs(gap)} tCO2e ${gap > 0 ? "above" : "below"} the 2025 target path`)}</div>
-      <div class="emissions-reference-track" role="img" aria-label="2025 emissions ${actual} tCO2e, target path ${target} tCO2e. Lower is better."><span style="width:${actual / maximum * 100}%"></span><i style="left:${target / maximum * 100}%"></i></div>
-      <p class="muted">Filled bar: 2025 emissions. Vertical mark: 2025 target path. Scale: 0–${maximum} tCO2e, the 2023 baseline.</p>
-      <p class="muted">This is a sample company goal, not a legal limit. No separate targets are set for the individual scopes or sources below. Their bars show each item’s share of the ${actual} tCO2e total; a full bar would mean 100% of emissions.</p>
-    </section>`;
-  }
   const { pageHeading } = window.portalHelpers;
   function pill(className, icon, text) {
     return `<span class="pill ${className}">${icon} ${text}</span>`;
@@ -398,34 +382,6 @@
     if (!container || container.clientWidth < 10) return;
     container.innerHTML = renderPathwayChart(container.clientWidth, container.clientHeight);
   }
-  function renderPendingTasks() {
-    return '<section class="card"><div class="ch"><h2>Also on your list</h2><a href="#inbox" class="muted">Inbox</a></div><div><div class="li"><div><h3>Review draft LCA report</h3><span class="muted">Due 20 Nov</span></div><a class="btn g s" href="#mod-lca">Open</a></div><div class="li"><div><h3>Confirm net-zero year</h3><span class="muted">Due 1 Dec</span></div><a class="btn g s" href="#inbox">Open</a></div></div></section>';
-  }
-  function renderProgress() {
-    const reduction = actualEmissions[2023] - actualEmissions[2025];
-    const goal = actualEmissions[2023] - targetEmissions[2027];
-    const progressPercent = ((reduction / goal) * 100).toFixed(1);
-    const projectedGap = projectedEmissions[2027] - targetEmissions[2027];
-    const largestSource = categories[0];
-    const sourceShare = Math.round((largestSource.emissions / actualEmissions[2025]) * 100);
-    return `<section class="card c6">
-      <div><h2>Progress toward the 2027 target</h2>
-        <p class="muted">Illustrative target of ${targetEmissions[2027]} tCO2e</p></div>
-      <p class="insight-value target-progress-value">${progressPercent}% <span class="unit">of the required reduction achieved</span></p>
-      <div class="target-progress" role="progressbar" aria-label="Required emissions reduction achieved" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPercent}" aria-valuetext="${reduction} of ${goal} tCO2e reduced">
-        <span style="width:${progressPercent}%"></span></div>
-      <div class="axis target-progress-axis"><span>${reduction} tCO2e reduced</span><span>${goal} tCO2e goal</span></div>
-      <p class="muted">The 2027 projection is ${projectedEmissions[2027]} tCO2e, leaving a gap of ${projectedGap} tCO2e.</p>
-    </section>
-    <section class="card c6">
-      <div><h2>Emissions hotspots</h2><p class="muted">2025 inventory</p></div>
-      <div class="insight"><h3>Purchased electricity</h3>
-        <p>${largestSource.emissions} tCO2e · ${sourceShare}% of the inventory. This is the largest individual source.</p></div>
-      <div class="insight"><h3>Purchased goods and business travel</h3>
-        <p>Together they add up to 330 tCO2e, which is about 83% of your Scope 3 footprint.</p></div>
-      <a class="btn g s" href="#mod-footprint">Explore the carbon footprint</a>
-    </section>`;
-  }
   function modulePreview(route) {
     let content;
     if (route === "mod-footprint") {
@@ -476,64 +432,83 @@
       }[route]
     }">${content}</a>`;
   }
+  const recentDocuments = [
+    ["Heating invoices Q1 to Q3", "Maria · Yesterday", "ok", "&#10003;", "Accepted"],
+    ["Company cars mileage 2025", "Maria · 1 week ago", "ok", "&#10003;", "Accepted"],
+    ["Electricity readings Q2", "Raees · 3 weeks ago", "ok", "&#10003;", "Accepted"]
+  ];
+
+  const outstandingDataRequests = [
+    "Meter readings", "travel export", "supplier data", "waste invoices"
+  ];
+
+  function collectedFilesCard() {
+    const received = recentDocuments.length;
+    const outstanding = outstandingDataRequests.length;
+    return metricCard("Data collected",
+      `${received} of ${received + outstanding} <span class="unit">files</span>`,
+      `${outstanding} files still needed. Scope 3 data is still partial.`);
+  }
+
   const views = {
-    overview: () =>
-      pageHeading(
-        "Dashboard",
-        "Here’s how Demo Manufacturing is doing on emissions, and what we still need from you.",
-        '<p class="muted">Last updated 3 Nov 2026 · Sample data</p>'
-      ) +
-      '<div class="grid">' +
-      metricCard("Emissions in 2025", "845 " + '<span class="unit">tCO2e</span>', "&minus;20% vs 2024 (1,050)<br>&minus;35% vs 2023 base year") +
-      '<section class="card kpi c4"><h3>Data collected</h3><div class="big">80%</div><div class="trk" role="img" aria-label="80% of data collected"><b style="width:80%;background:var(--s2)"></b></div><p class="muted">Scope 3 is partial and estimated</p></section>' +
-      '<section class="card kpi c4"><h3>Are we on track?</h3><div>' +
-      pill("warn", "&#9650;", "Projected to miss target") +
-      '</div><p class="muted">Projected 2027 emissions: 560 tCO2e. Target: 380 tCO2e. A further 180 tCO2e reduction is needed.</p></section>' +
-      '</div><div class="grid">' +
-      '<section class="card hero c8"><div class="ch"><div><h2>Emissions pathway</h2><p class="muted">Actual results, projection and target path, 2023 to 2027</p></div></div><div class="cw" id="cw"></div>' +
-      renderPathwayLegend() +
-      '<p class="muted">*Target year, target value and method are placeholders until confirmed with Dispersed.</p></section>' +
-      '<div class="col"><section class="card act"><span class="muted">Next up</span><h2>Send us your Q3 electricity readings</h2><p class="muted">This completes your electricity picture and takes about 5 minutes. Please send them by 14 Nov.</p><a class="btn" href="#data">Send your readings</a></section>' +
-      renderPendingTasks() +
-      "</div>" +
-      '</div><div class="grid">' +
-      renderProgress() +
-      '</div><div class="grid">' +
-      renderEmissionsReference() +
-      '<section class="card c6"><div><h2>By scope</h2><p class="muted">2025 emissions · tCO2e · lower is better</p></div><p class="muted">Bar length shows share of total emissions, not a pass or fail rating.</p><div class="stack">' +
-      bar(
-        "Value-chain emissions (Scope 3)",
-        (400 / actualEmissions[2025]) * 100,
-        "var(--s3)",
-        emissionsValue(400, true),
-        0,
-        '<b>Value-chain emissions · Scope 3</b><br>400 tCO2e (47% of total)<br>Data: Estimated<br><span style="opacity:.8">Everything else in your value chain, across 15 categories. Depends on supplier data.</span>'
-      ) +
-      bar(
-        "Purchased energy (Scope 2)",
-        (255 / actualEmissions[2025]) * 100,
-        "var(--s2)",
-        emissionsValue(255),
-        0,
-        '<b>Purchased energy · Scope 2</b><br>255 tCO2e (30% of total)<br>Data: Measured<br><span style="opacity:.8">Emissions from the energy you buy.</span>'
-      ) +
-      bar(
-        "Direct emissions (Scope 1)",
-        (190 / actualEmissions[2025]) * 100,
-        "var(--s1)",
-        emissionsValue(190),
-        0,
-        '<b>Direct emissions · Scope 1</b><br>190 tCO2e (22% of total)<br>Data: Measured<br><span style="opacity:.8">Emissions from sources you own or control.</span>'
-      ) +
-      '</div><p class="muted sp">Scope 3 relies on supplier data and estimates.</p></section>' +
-      '<section class="card c6"><div><h2>Biggest sources</h2><p class="muted">2025 emissions · tCO2e · lower is better</p></div><p class="muted">Larger sources offer more scope to reduce emissions. Electricity is the largest at 30.2% of the total. No source-specific limits are set.</p><div class="stack">' +
-      sourceBars() +
-      "</div></section>" +
-      '</div><section class="card c12" style="margin-bottom:20px"><h2>New to these terms?</h2><div>' +
-      "<details><summary>What does tCO2e mean?</summary><p>It stands for tonnes of carbon dioxide equivalent. It lets different greenhouse gases be added up in one unit.</p></details>" +
-      "<details><summary>What are Scope 1, 2 and 3?</summary><p>Scope 1 is direct emissions from sources you own or control. Scope 2 is emissions from the energy you buy. Scope 3 is everything else in your value chain, across 15 categories.</p></details>" +
-      "<details><summary>Why are there three progress numbers?</summary><p>Data collected shows how much information we have. Reduced since 2023 shows how emissions changed. Progress to target compares that change with your goal. They are different measurements, so they are labelled separately.</p></details></div></section>" +
-      '<p class="foot">This is sample data for now. Names, dates and numbers will be replaced with yours once we’ve confirmed them together.</p>',
+    overview: () => {
+      const showCarbon = window.portalAccounts.allowed("mod-footprint");
+      const showLca = window.portalAccounts.allowed("mod-lca");
+      const heading = pageHeading("Dashboard", "Results from your available services.", '<p class="muted">Last updated 3 Nov 2026 · Sample data</p>');
+      const carbon = showCarbon ?
+        '<section class="grid" aria-labelledby="overview-results"><h2 class="c12" id="overview-results">Emissions results</h2>' +
+        metricCard("Emissions in 2025", "845 " + '<span class="unit">tCO2e</span>', "20% below 2024 and 35% below the 2023 baseline") +
+        '<section class="card kpi c8"><h3>Are we on track?</h3><div>' +
+        pill("warn", "&#9650;", "Projected to miss target") +
+        '</div><p class="muted">Projected 2027 emissions: 560 tCO2e. Target: 380 tCO2e. A further 180 tCO2e reduction is needed.</p></section>' +
+        '<section class="card hero c12"><div class="ch"><div><h2>Emissions pathway</h2><p class="muted">Actual results, projection and target path from 2023 to 2027</p></div></div><div class="cw" id="cw"></div>' +
+        renderPathwayLegend() +
+        '<p class="muted">The target path is illustrative.</p></section>' +
+        '<section class="card c12 overview-emissions-card"><div><h2>Emissions breakdown</h2><p class="muted">2025 emissions · tCO₂e</p></div><h3>By scope</h3><div class="scope-summary">' +
+        emissionsRow(
+          "Value-chain emissions (Scope 3)",
+          emissionsValue(400, true),
+          "var(--s3)",
+          '<b>Value-chain emissions · Scope 3</b><br>400 tCO2e (47% of total)<br>Data: Estimated<br><span style="opacity:.8">Everything else in your value chain, across 15 categories. Depends on supplier data.</span>'
+        ) +
+        emissionsRow(
+          "Purchased energy (Scope 2)",
+          emissionsValue(255),
+          "var(--s2)",
+          '<b>Purchased energy · Scope 2</b><br>255 tCO2e (30% of total)<br>Data: Measured<br><span style="opacity:.8">Emissions from the energy you buy.</span>'
+        ) +
+        emissionsRow(
+          "Direct emissions (Scope 1)",
+          emissionsValue(190),
+          "var(--s1)",
+          '<b>Direct emissions · Scope 1</b><br>190 tCO2e (22% of total)<br>Data: Measured<br><span style="opacity:.8">Emissions from sources you own or control.</span>'
+        ) +
+        '</div>' +
+        '<h3>Biggest sources</h3><div class="stack">' +
+        sourceRows() +
+        "</div></section>" +
+        '</section>' : "";
+      const product = showLca ?
+        `<section class="grid" aria-labelledby="overview-lca">
+          <div class="c12"><h2 id="overview-lca">Life cycle assessments</h2><p class="muted">1 product assessed</p></div>
+          <div class="card c12"><div class="ch"><h3>${lca.product}</h3>${pill("warn", "&#9650;", "Draft assessment")}</div>
+            <p><strong>${number(lcaTotal, 1)} ${lca.unit}</strong> ${lca.unitBasis}</p>
+            <p class="muted">Largest contributor: <strong>${largestLcaStage.name} · ${number(largestLcaStage.value, 1)} ${lca.unit}</strong> ${lca.unitBasis}</p>
+            <a class="btn g s" href="#mod-lca">Open assessment</a>
+          </div>
+        </section>` : "";
+      const collection = showCarbon ?
+        '<section class="grid" aria-labelledby="overview-data"><h2 class="c12" id="overview-data">Data collection</h2>' +
+        collectedFilesCard() +
+        '<section class="card act c8"><h3>Send us your Q3 electricity readings</h3><p class="muted">Due 14 Nov</p><a class="btn" href="#data">Send your readings</a></section></section>' : "";
+      const help = showCarbon ?
+        '<section class="card c12" style="margin-bottom:20px"><h2>New to these terms?</h2><div>' +
+        "<details><summary>What does tCO2e mean?</summary><p>It stands for tonnes of carbon dioxide equivalent. It lets different greenhouse gases be added up in one unit.</p></details>" +
+        "<details><summary>What are Scope 1, 2 and 3?</summary><p>Scope 1 is direct emissions from sources you own or control. Scope 2 is emissions from the energy you buy. Scope 3 is everything else in your value chain, across 15 categories.</p></details>" +
+        "<details><summary>What does data collected mean?</summary><p>It shows how much of the required emissions data has been collected. Scope 3 still includes estimates.</p></details></div></section>" : "";
+      const services = !showCarbon && !showLca ? '<p><a href="#modules">View available modules</a></p>' : "";
+      return heading + carbon + product + collection + help + services;
+    },
     modules: () => {
       const m = [
         [
@@ -631,29 +606,25 @@
           "Send the data your consultant needs, one source at a time.",
           '<p class="muted">Last updated 3 Nov 2026 · Sample data</p>'
         ) +
-        '<div class="grid"><section class="card kpi c4"><h3>Data collected</h3><div class="big">80%</div><div class="trk" role="img" aria-label="80% collected"><b style="width:80%;background:var(--s2)"></b></div><p class="muted">Average across 6 categories</p></section>' +
-        metricCard("Still needed", '4 <span class="unit">items</span>', "Meter readings, travel export, supplier data and waste invoices") +
+        '<div class="grid">' + collectedFilesCard() +
+        metricCard("Still needed", `${outstandingDataRequests.length} <span class="unit">items</span>`, `${outstandingDataRequests.slice(0, -1).join(", ")} and ${outstandingDataRequests.at(-1)}`) +
         metricCard("Next deadline", "14 Nov", "Q3 electricity readings") + "</div>" +
         '<div class="grid collection-pair"><section class="card c6"><div><h2>Completeness by category</h2><p class="muted">How much of the year is covered, and what is still needed</p></div><div class="tw" role="region" aria-label="Completeness by category table" tabindex="0"><table><tr><th>Category</th><th>Scope</th><th>Coverage</th><th>Status</th><th>Still needed</th><th>Due</th></tr>' +
         r
           .map(
             (x) =>
-              `<tr><td><b>${x[0]}</b></td><td>${x[1]}</td><td><div class="coverage-meter"><div class="trk" role="img" aria-label="${x[0]} ${x[2]}% covered"><b style="width:${x[2]}%;background:var(--${x[3] == "ok" ? "ok" : "warn"})"></b></div><span class="val">${x[2]}%</span></div></td><td>${pill(x[3], x[4], x[5])}</td><td>${x[6]}</td><td>${x[7]}</td></tr>`
+              `<tr><td><b>${x[0]}</b></td><td>${x[1]}</td><td><span class="val">${x[2]}%</span></td><td>${pill(x[3], x[4], x[5])}</td><td>${x[6]}</td><td>${x[7]}</td></tr>`
           )
           .join("") +
         "</table></div></section>" +
         '<section class="card c6 upload-card"><div><h2>Send us your data</h2><p class="muted">Pick your files and check them here before you send them.</p></div><select aria-label="Category" style="width:100%;margin:0"><option>Electricity</option><option>Business travel</option><option>Purchased goods</option><option>Waste</option><option>Other</option></select><label for="import-files">Choose files</label><input type="file" id="import-files" multiple accept=".pdf,.csv,.xls,.xlsx"><p id="import-selection" class="muted" role="status">No files selected.</p><a class="btn g s" href="emissions-data-template.csv" download>Download data template</a><p class="muted">Please include the reporting period, quantity and unit in your files.</p></section></div>' +
-        '<div class="grid"><section class="card c6"><div><h2>Coverage by scope</h2><p class="muted">Average of the categories in each scope</p></div><div class="stack">' +
-        bar("Direct emissions (Scope 1)", 100, "var(--s1)", "100%") +
-        bar("Purchased energy (Scope 2)", 75, "var(--s2)", "75%") +
-        bar("Value-chain emissions (Scope 3)", 68, "var(--s3)", "68% est.") +
-        '</div><p class="muted sp">Scope 3 stays partial until suppliers send their data.</p></section>' +
+        '<div class="grid"><section class="card c6 overview-emissions-card"><div><h2>Coverage by scope</h2><p class="muted">Average of the categories in each scope</p></div><div class="stack">' +
+        emissionsRow("Direct emissions (Scope 1)", "100%", "var(--s1)") +
+        emissionsRow("Purchased energy (Scope 2)", "75%", "var(--s2)") +
+        emissionsRow("Value-chain emissions (Scope 3)", "68% est.", "var(--s3)") +
+        '</div><p class="muted">Scope 3 stays partial until suppliers send their data.</p></section>' +
         '<section class="card c6"><h2>Recently received</h2><div>' +
-        [
-          ["Heating invoices Q1 to Q3", "Maria · Yesterday", "ok", "&#10003;", "Accepted"],
-          ["Company cars mileage 2025", "Maria · 1 week ago", "ok", "&#10003;", "Accepted"],
-          ["Electricity readings Q2", "Raees · 3 weeks ago", "ok", "&#10003;", "Accepted"]
-        ]
+        recentDocuments
           .map(
             (x) =>
               `<div class="li"><div><h3>${x[0]}</h3><span class="muted">${x[1]}</span></div>${pill(x[2], x[3], x[4])}</div>`
@@ -720,8 +691,8 @@
     const cellClass = (index) => (numericColumns.indexOf(index) > -1 ? ' class="n"' : "");
     return `<div class="tw"><table><tr>${headers.map((row, index) => `<th${cellClass(index)}>${row}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell, index) => `<td${cellClass(index)}>${cell}</td>`).join("")}</tr>`).join("")}</table></div>`;
   }
-  function metricCard(title, value, subtitle, columnClass) {
-    return `<section class="card kpi ${columnClass || "c4"}"><h3>${title}</h3><div class="big">${value}</div><p class="muted">${subtitle}</p></section>`;
+  function metricCard(title, value, subtitle) {
+    return `<section class="card kpi c4"><h3>${title}</h3><div class="big">${value}</div><p class="muted">${subtitle}</p></section>`;
   }
   function sampleDataNote() {
     return '<p class="foot">This is sample data for now. Names, dates and numbers will be replaced with yours once we’ve confirmed them together.</p>';
@@ -753,7 +724,7 @@
         const start = point(offset);
         offset += share;
         return `<path class="scope-segment" role="button" data-scope-filter="${item.scope}"
-        aria-pressed="${activeScope === item.scope}" aria-label="Filter to ${item.scope}, ${item.emissions} tCO2e"
+        aria-pressed="${activeScope === item.scope}" aria-label="Filter to ${item.scope}, ${number(item.emissions, 1)} tCO₂e"
         tabindex="0" d="M ${start} A 62 62 0 ${share > 0.5 ? 1 : 0} 1 ${point(offset)}"
         fill="none" stroke="${item.color}" stroke-width="16"/>`;
       })
@@ -774,7 +745,7 @@
             item
           ) => `<button type="button" data-scope-filter="${item.scope}" aria-pressed="${activeScope === item.scope}">
         <span><i class="quality-swatch" style="background-color:${item.color}"></i>${item.scope} · ${item.name}</span>
-        <span>${item.emissions} <small>(${((item.emissions / total) * 100).toFixed(1)}%)</small></span>
+        <span>${number(item.emissions, 1)} tCO₂e <small>(${number(total ? item.emissions / total * 100 : 0, 1)}%)</small></span>
       </button>`
         )
         .join("")}
@@ -939,7 +910,7 @@
       ? number((1 - actualEmissions[inventoryYear] / previous) * 100, 1) + "% below " + (inventoryYear - 1)
       : "2023 baseline period";
     return (
-      pageHeading("Carbon Footprint", "Understand emissions, hotspots and data quality for the selected entity.") +
+      pageHeading("Carbon Footprint", "Understand emissions, their sources and data quality for the selected entity.") +
       renderInventoryFilters() +
       '<div class="grid dashboard-layout-grid">' +
       dashboardTile(
@@ -983,8 +954,8 @@
       ) +
       dashboardTile(
         "E4",
-        "Top 5 hotspots",
-        `<p class="muted">Lower emissions are better. The five largest sources are shown. Shares are calculated across the sources shown here. No source-specific targets are set.</p>
+        "Top 5 emissions sources",
+        `<p class="muted">Percentages compare each source with the combined emissions of the sources shown.</p>
         ${resultChart("hotspots", hotspotChartRows(ranked), "tCO₂e")}`,
         "Annual inventory · ranked by emissions",
         '<a href="#mod-footprint" data-inventory-detail="inventory-categories">All categories</a>',
@@ -1078,7 +1049,7 @@
           ["Supplier C", 25],
           ["Supplier D", 0]
         ]
-          .map(([name, value]) => bar(name, value, "var(--s2)", value + "%"))
+          .map(([name, value]) => emissionsRow(name, value + "%", "var(--s2)"))
           .join("")}</div><p class="muted">Illustrative evidence completion by supplier.</p>`,
         "Sample supplier request register",
         '<a href="#data">Review outstanding data</a>',
@@ -1299,7 +1270,7 @@
     marks += `<line x1="64" x2="780" y1="${y(target)}" y2="${y(target)}" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 4"/><text x="790" y="${y(target) - 4}" style="fill:var(--warn)">2027 target</text><text x="790" y="${y(target) + 14}" style="fill:var(--warn)">${number(target)}</text><text class="m" x="64" y="16">tCO₂e</text>`;
     const potential = impacts.reduce((sum, value) => sum + value, 0);
     const gap = remaining - target;
-    return `<p class="muted">2023 baseline → achieved reduction → planned measures → remaining emissions</p><div class="waterfall-scroll" role="region" aria-label="Reduction waterfall chart" tabindex="0"><svg class="waterfall-chart" viewBox="0 0 900 310" role="img" aria-label="From ${base} tCO₂e in 2023, achieved reduction ${base - current}, planned reductions ${potential}, remaining ${remaining}, target ${target}.">${chartPatterns("waterfall", ["var(--s1)", "var(--s2)", "var(--s3)"])}${marks}</svg></div><div class="waterfall-legend"><span><i data-step-type="total" style="background:var(--s1)"></i>Total emissions</span><span><i data-step-type="achieved" style="background:var(--s2)"></i>Achieved</span><span><i data-step-type="planned" style="background:var(--s3)"></i>Planned potential</span><span class="muted">Dashed line · target</span></div><div class="waterfall-outcome"><strong>${number(remaining, 1)} tCO₂e remaining</strong><span>${number(potential, 1)} tCO₂e planned reduction</span><span>${gap > 0 ? number(gap, 1) + " tCO₂e above target" : number(-gap, 1) + " tCO₂e below target"}</span></div><p class="muted">Illustrative scenario based on the 2025 inventory. Planned reductions are additive assumptions; overlaps, timing and delivery require confirmation. The existing 2027 projection is a separate scenario.</p>`;
+    return `<p class="muted">Changes from the 2023 baseline through achieved and planned reductions</p><div class="waterfall-scroll" role="region" aria-label="Reduction waterfall chart" tabindex="0"><svg class="waterfall-chart" viewBox="0 0 900 310" role="img" aria-label="From ${base} tCO₂e in 2023, achieved reduction ${base - current}, planned reductions ${potential}, remaining ${remaining}, target ${target}.">${chartPatterns("waterfall", ["var(--s1)", "var(--s2)", "var(--s3)"])}${marks}</svg></div><div class="waterfall-legend"><span><i data-step-type="total" style="background:var(--s1)"></i>Total emissions</span><span><i data-step-type="achieved" style="background:var(--s2)"></i>Achieved</span><span><i data-step-type="planned" style="background:var(--s3)"></i>Planned potential</span><span class="muted">Dashed line · target</span></div><div class="waterfall-outcome"><strong>${number(remaining, 1)} tCO₂e remaining</strong><span>${number(potential, 1)} tCO₂e planned reduction</span><span>${gap > 0 ? number(gap, 1) + " tCO₂e above target" : number(-gap, 1) + " tCO₂e below target"}</span></div><p class="muted">Illustrative scenario based on the 2025 inventory. Planned reductions are additive assumptions; overlaps, timing and delivery require confirmation. The existing 2027 projection is a separate scenario.</p>`;
   }
   function roadmapBridgeTile() {
     return dashboardTile(
@@ -1321,9 +1292,9 @@
         '<a class="btn s" href="#mod-simulation">Live simulation</a>'
       ) +
       '<div class="grid">' +
-      metricCard("Projected gap", projectedGap + emissionsUnit, "Projected 2027 vs placeholder target") +
-      metricCard("Planned impact", planned + emissionsUnit, "If all four initiatives are delivered") +
-      metricCard("Cost data", "To be confirmed", "Not yet available from Dispersed") +
+      metricCard("Projected gap", projectedGap + emissionsUnit, "2027 projection compared with the illustrative target") +
+      metricCard("Planned impact", planned + emissionsUnit, "Potential reduction if all four initiatives are delivered") +
+      metricCard("Cost data", "To be confirmed", "Dispersed has not provided cost data yet") +
       "</div>" +
       '<div class="roadmap-waterfall">' +
       roadmapBridgeTile() +
