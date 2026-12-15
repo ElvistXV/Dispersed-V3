@@ -85,7 +85,7 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
         fill="${colours[index]}" style="--result-pattern:url(#cb-${id}-${index})"/></svg>
         <span>${label}</span><strong>${number(value, 1)} ${unit} <small>${number(percentOf(value), 1)}%</small></strong></button></li>`
     ).join("");
-    return `<div class="result-chart-graphic"><svg class="result-wheel" viewBox="0 0 120 120" aria-hidden="true">
+    return `<div class="result-chart-graphic result-chart-circular"><svg class="result-wheel" viewBox="0 0 120 120" aria-hidden="true">
       ${chartPatterns(id, colours)}${mask}<g${maskRef}>${slices}</g>${center}<g${maskRef}>${labels.join("")}</g></svg>
       <ul class="result-chart-legend">${legend}</ul></div>`;
   }
@@ -123,8 +123,7 @@ window.createPortalCharts = ({ number, renderTable, onFormatChange }) => {
     return `<div class="result-chart" data-result-chart="${id}">
       <label>Display <select data-chart-format="${id}">${chartOptions(format)}</select></label>
       <div data-chart-rendered="${format}">${visual}</div>
-      ${interactive ? `<p class="muted">${format === "bar" ? "Select a bar for details." : "Select a slice or legend entry for details."}</p>
-        <div class="result-chart-detail" role="status" hidden></div>${details}` : ""}
+      ${interactive ? `<div class="result-chart-detail" role="status" hidden></div>${details}` : ""}
       ${detailsTable && interactive ? detailsTable : ""}</div>`;
   }
 

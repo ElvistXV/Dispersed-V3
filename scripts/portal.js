@@ -385,30 +385,82 @@
   function modulePreview(route) {
     let content;
     if (route === "mod-footprint") {
-      content = `<div class="module-preview-bars">${[
+      const scopes = [
         ["Scope 1", 190, "s1"],
         ["Scope 2", 255, "s2"],
         ["Scope 3", 400, "s3"]
-      ]
-        .map(
-          ([label, value, color]) =>
-            `<div><span>${label}</span><div class="module-preview-track"><i style="width:${(value / 400) * 100}%;background:var(--${color})"></i></div><strong>${value}</strong></div>`
-        )
-        .join("")}</div><span class="module-preview-caption">2025 emissions · tCO₂e</span>`;
+      ];
+      content = `<div class="module-preview-roadmap">
+        <div class="module-preview-roadmap-summary">
+          <span class="module-preview-caption">2025 emissions</span>
+          <strong>${actualEmissions[2025]} <span>tCO₂e</span></strong>
+        </div>
+        <div class="module-preview-bars module-preview-chart">${scopes.map(([label, value, color]) =>
+          `<div><span>${label}</span><div class="module-preview-track" aria-hidden="true"><i style="width:${value / 4}%;background:var(--${color})"></i></div><strong>${value}</strong></div>`
+        ).join("")}</div>
+      </div>`;
     } else if (route === "mod-lca") {
-      const previewMax = largestLcaStage.value || 1;
-      content = `<div class="module-preview-stages">${lca.stages.map(({ shortName, name, value }) =>
-        `<div><strong>${value}</strong><i style="height:${value / previewMax * 64}px"></i><span>${shortName || name}</span></div>`
-      ).join("")}</div><span class="module-preview-caption">${lca.product} · ${lca.unit} ${lca.unitBasis}</span>`;
+      content = `<div class="module-preview-roadmap">
+        <div class="module-preview-roadmap-summary">
+          <span class="module-preview-caption">${lca.product}</span>
+          <strong>${number(lcaTotal, 1)} <span>${lca.unit}</span></strong>
+          <span class="module-preview-caption">${lca.unitBasis}</span>
+        </div>
+        <div class="module-preview-stages module-preview-chart">${lca.stages.map(({ shortName, name, value }) =>
+          `<div><strong>${value}</strong><i aria-hidden="true" style="height:${value / largestLcaStage.value * 50}px"></i><span>${shortName || name}</span></div>`
+        ).join("")}</div>
+      </div>`;
     } else if (route === "mod-roadmap") {
-      content =
-        '<svg class="module-preview-roadmap" viewBox="0 0 400 100" role="img" aria-label="Emissions from 1300 in 2023 to 845 in 2025, with an illustrative target of 380 in 2027"><line x1="28" x2="372" y1="78" y2="78" stroke="var(--line)"/><polyline points="28,13 114,29 200,42" fill="none" stroke="var(--s1)" stroke-width="3"/><polyline points="200,42 286,52 372,61" fill="none" stroke="var(--s2)" stroke-width="3" stroke-dasharray="5 4"/><circle cx="200" cy="42" r="4" fill="var(--s1)"/><circle cx="372" cy="73" r="4" fill="var(--s3)"/><text x="28" y="96">2023</text><text x="200" y="96" text-anchor="middle">2025</text><text x="372" y="96" text-anchor="end">2027</text></svg><span class="module-preview-caption">Actual, projection and target · illustrative pathway</span>';
+      const yearX = year => 20 + (year - 2023) * 55;
+      const emissionsY = value => 84 - value / 1400 * 76;
+      const line = series => Object.entries(series).map(([year, value]) =>
+        `${yearX(year)},${emissionsY(value)}`).join(" ");
+      const projection = { 2025: actualEmissions[2025], ...projectedEmissions };
+      const target = targetEmissions[2027];
+      content = `<div class="module-preview-roadmap">
+        <div class="module-preview-roadmap-summary">
+          <span class="module-preview-caption">Illustrative 2027 target</span>
+          <strong>${target} <span>tCO₂e</span></strong>
+          <span class="module-preview-caption">${projection[2027]} tCO₂e projected</span>
+        </div>
+        <div class="module-preview-chart roadmap-mini-chart">
+          <svg viewBox="0 0 260 107" role="img"
+            aria-label="Emissions pathway from 2023 to 2027. Actual emissions reached ${actualEmissions[2025]} tonnes in 2025. The 2027 projection is ${projection[2027]} tonnes against a target of ${target}.">
+            <path class="roadmap-mini-grid" d="M20 20H240M20 52H240M20 84H240"/>
+            <polyline class="roadmap-mini-actual" points="${line(actualEmissions)}"/>
+            <polyline class="roadmap-mini-projection" points="${line(projection)}"/>
+            <polyline class="roadmap-mini-target-path" points="${line(targetEmissions)}"/>
+            ${Object.entries(actualEmissions).map(([year, value]) =>
+              `<circle class="roadmap-mini-point" cx="${yearX(year)}" cy="${emissionsY(value)}" r="3"/>`
+            ).join("")}
+            <circle class="roadmap-mini-target" cx="${yearX(2027)}" cy="${emissionsY(target)}" r="4"/>
+            ${[2023, 2025, 2027].map(year => `<text x="${yearX(year)}" y="102" text-anchor="middle">${year}</text>`).join("")}
+          </svg>
+          <div class="roadmap-mini-legend module-preview-caption">
+            <span>Actual</span><span>Projection</span><span>Target</span>
+          </div>
+        </div>
+      </div>`;
     } else if (route === "mod-simulation") {
-      content =
-        '<div class="module-preview-projects"><div><strong>4 adjustable measures</strong><span>0–100% delivery</span></div><div><strong>Live waterfall</strong><span>Target comparison</span></div></div><span class="module-preview-caption">Explore reduction scenarios</span>';
+      const potential = roadmapMeasures.reduce((total, measure) => total + measure.impact, 0);
+      content = `<div class="module-preview-roadmap">
+        <div class="module-preview-roadmap-summary">
+          <span class="module-preview-caption">Potential annual reduction</span>
+          <strong>${potential} <span>tCO₂e</span></strong>
+          <span class="module-preview-caption">All four measures at full delivery</span>
+        </div>
+        <div class="module-preview-bars module-preview-chart module-preview-measures">${roadmapMeasures.map(({ short, impact }) =>
+          `<div><span>${short.join(" ")}</span><div class="module-preview-track" aria-hidden="true"><i style="width:${impact / potential * 100}%"></i></div><strong>${impact}</strong></div>`
+        ).join("")}</div>
+      </div>`;
     } else if (route === "mod-cockpit") {
-      content =
-        '<div class="module-preview-projects"><div><strong>3 projects</strong><span>Carbon · LCA · Roadmap</span></div><div><strong>3 open actions</strong><span>Owners and deadlines</span></div></div><span class="module-preview-caption">Contacts, projects and next steps</span>';
+      content = `<div class="module-preview-projects">${[
+        ["Carbon inventory 2025", "In progress"],
+        ["Hydraulic valve H7 LCA", "Needs review"],
+        ["Reduction roadmap", "Target unconfirmed"]
+      ].map(([name, status]) =>
+        `<div><strong>${name}</strong><span class="module-preview-status">${status}</span></div>`
+      ).join("")}</div>`;
     } else {
       content = `<div class="module-preview-people">${[
         ["RP", "Raees", "Admin"],
@@ -417,7 +469,7 @@
       ]
         .map(
           ([initials, name, role]) =>
-            `<div><span class="module-preview-avatar">${initials}</span><span><strong>${name}</strong><small>${role}</small></span></div>`
+            `<div><span class="module-preview-avatar">${initials}</span><span><strong>${name}</strong><small class="module-preview-status">${role}</small></span></div>`
         )
         .join("")}</div><span class="module-preview-caption">People and their access</span>`;
     }
@@ -454,7 +506,7 @@
     overview: () => {
       const showCarbon = window.portalAccounts.allowed("mod-footprint");
       const showLca = window.portalAccounts.allowed("mod-lca");
-      const heading = pageHeading("Dashboard", "Results from your available services.", '<p class="muted">Last updated 3 Nov 2026 · Sample data</p>');
+      const heading = pageHeading("Dashboard", "", '<p class="muted">Sample data</p>');
       const carbon = showCarbon ?
         '<section class="grid" aria-labelledby="overview-results"><h2 class="c12" id="overview-results">Emissions results</h2>' +
         metricCard("Emissions in 2025", "845 " + '<span class="unit">tCO2e</span>', "20% below 2024 and 35% below the 2023 baseline") +
@@ -492,9 +544,22 @@
         `<section class="grid" aria-labelledby="overview-lca">
           <div class="c12"><h2 id="overview-lca">Life cycle assessments</h2><p class="muted">1 product assessed</p></div>
           <div class="card c12"><div class="ch"><h3>${lca.product}</h3>${pill("warn", "&#9650;", "Draft assessment")}</div>
-            <p><strong>${number(lcaTotal, 1)} ${lca.unit}</strong> ${lca.unitBasis}</p>
-            <p class="muted">Largest contributor: <strong>${largestLcaStage.name} · ${number(largestLcaStage.value, 1)} ${lca.unit}</strong> ${lca.unitBasis}</p>
-            <a class="btn g s" href="#mod-lca">Open assessment</a>
+            <div class="overview-lca-layout">
+              <div class="overview-lca-summary">
+                <p><strong>${number(lcaTotal, 1)} ${lca.unit}</strong> ${lca.unitBasis}</p>
+                <a class="btn g s" href="#mod-lca">Open assessment</a>
+              </div>
+              <div class="overview-lca-breakdown">
+                <h4>Impact by life-cycle stage</h4>
+                <div class="overview-lca-bar" role="img"
+                  aria-label="${lca.stages.map(stage => `${stage.name}: ${number(stage.value, 1)} ${lca.unit}`).join(', ')}">
+                  ${lca.stages.map((stage, index) =>
+                    `<span style="flex: ${stage.value}; background: var(--${['s1', 's2', 's3', 'travel', 'fleet'][index]})"></span>`
+                  ).join('')}
+                </div>
+                <p class="muted"><strong>${largestLcaStage.name}</strong> account for ${number(largestLcaStage.value / lcaTotal * 100, 1)}% of the total (${number(largestLcaStage.value, 1)} ${lca.unit}).</p>
+              </div>
+            </div>
           </div>
         </section>` : "";
       const collection = showCarbon ?
@@ -579,16 +644,16 @@
         ]
       ];
       return (
-        modulesHeading() +
+        modulesHeading(true) +
         '<div class="grid">' +
         m
           .map(
-            (x) => !window.portalAccounts.allowed(x[8])
-              ? `<section class="card c6 module-locked">${modulePreview(x[8]).replace(/^<a /, '<div ').replace(/ href="[^"]*"/, '').replace(/aria-label="[^"]*"/, 'aria-label="Module preview"').replace(/<\/a>$/, '</div>')}<div class="ch"><h2>${x[0]}</h2><span class="module-lock-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Locked</span></div><p>This module is not included in your company’s current service.</p><p class="module-unlock-message">Talk with Dispersed to unlock this module.</p></section>`
-              : `<section class="card c6">${modulePreview(x[8])}<div class="ch"><h2>${x[0]}</h2>${pill(x[1], x[2], x[3])}</div><div><div class="kpi"><div class="big" style="font-size:28px">${x[4]}</div></div><p class="muted">${x[5]}</p></div><a class="btn g sp" href="#${x[8]}">${x[7]}</a></section>`
+            (x) => !window.portalAccounts.projectEnabled(x[8])
+              ? `<section class="card c6 module-locked">${modulePreview(x[8]).replace(/^<a /, '<div ').replace(/ href="[^"]*"/, '').replace(/aria-label="[^"]*"/, 'aria-label="Module preview"').replace(/<\/a>$/, '</div>')}<div class="ch"><h2>${x[0]}</h2><span class="module-lock-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Locked</span></div><p>This module is unavailable for the company shown above.</p><p class="module-unlock-message">Talk with Dispersed to unlock this module.</p></section>`
+              : `<section class="card c6">${modulePreview(x[8])}<div class="ch"><h2>${x[0]}</h2>${pill(x[1], x[2], x[3])}</div><div><div class="kpi"><div class="big" style="font-size:28px">${x[4]}</div></div><p class="muted">${x[5]}</p></div><a class="btn g sp" href="#${x[8]}">${x[7]}</a>${window.portalAccounts.projectCompanyName() ? '<span class="module-access-enabled">Enabled</span>' : ""}</section>`
           )
           .join("") +
-        '</div><section class="card c12"><div class="ch"><div><h2>Add a module</h2><p class="muted">See what else Dispersed can set up for you.</p></div><a class="btn" href="#modules">Browse services</a></div></section>'
+        '</div>'
       );
     },
     data: () => {
@@ -604,7 +669,7 @@
         pageHeading(
           "Import",
           "Send the data your consultant needs, one source at a time.",
-          '<p class="muted">Last updated 3 Nov 2026 · Sample data</p>'
+          '<p class="muted">Sample data</p>'
         ) +
         '<div class="grid">' + collectedFilesCard() +
         metricCard("Still needed", `${outstandingDataRequests.length} <span class="unit">items</span>`, `${outstandingDataRequests.slice(0, -1).join(", ")} and ${outstandingDataRequests.at(-1)}`) +
@@ -667,11 +732,16 @@
       '<section class="card"><h2>Reporting readiness</h2><p>Four areas still need data or a quick look before your report is ready.</p>' +
       '<ol><li>Confirm the organization and reporting period.</li><li>Send us the data we are still waiting for.</li><li>Look over the measured and estimated emissions in Inventory.</li></ol><a class="btn" href="#status">View status overview</a></section>'
   };
-  function chips() {
-    return `<div class="chips">${moduleLinks.map((link) => `<a class="chip" href="#${link[0]}"${link[0] === currentRoute ? ' aria-current="page"' : ""}>${link[1]}</a>`).join("")}</div>`;
+  function chips(projects = false) {
+    const { allowed, projectEnabled } = window.portalAccounts;
+    return `<div class="chips">${moduleLinks.filter(([id]) =>
+      id === "modules" || (projects ? projectEnabled(id) : allowed(id))
+    ).map((link) => `<a class="chip" href="#${link[0]}"${link[0] === currentRoute ? ' aria-current="page"' : ""}>${link[1]}</a>`).join("")}</div>`;
   }
-  function modulesHeading() {
-    return `<div class="top" style="margin-bottom:16px"><div><h1>Modules</h1><p class="sub">Every Dispersed service in one place.</p></div></div>${chips()}`;
+  function modulesHeading(projects = false) {
+    const name = projects ? window.portalAccounts.projectCompanyName() : "";
+    const subtitle = name ? `Module access for ${window.portalHelpers.escapeHtml(name)}` : "Every Dispersed service in one place.";
+    return `<div class="top" style="margin-bottom:16px"><div><h1>Modules</h1><p class="sub">${subtitle}</p></div></div>${chips(projects)}`;
   }
   function moduleHeading(title, subtitle, status, actions) {
     return (
@@ -780,7 +850,7 @@
   }
   function dashboardTile(id, title, body, source, action, span = "c6") {
     const summary = ["E1", "E5", "E6"].includes(id);
-    const markup = `<section class="card dashboard-tile ${span}"${summary ? ' data-summary-card' : ""}><div class="dashboard-tile-heading"><span class="dashboard-tile-code">${id}</span><h2>${title}</h2></div><div class="dashboard-tile-content"${summary ? ` tabindex="0" role="region" aria-label="${title} details"` : ""}>${body}</div><footer class="dashboard-tile-footer"><span title="${source.replace(/"/g, "&quot;")}">Source: ${source.split(" · ")[0]}<br>Sample snapshot · 3 Nov 2026</span>${action || ""}</footer></section>`;
+    const markup = `<section class="card dashboard-tile ${span}"${summary ? ' data-summary-card' : ""}><div class="dashboard-tile-heading"><span class="dashboard-tile-code">${id}</span><h2>${title}</h2></div><div class="dashboard-tile-content"${summary ? ` tabindex="0" role="region" aria-label="${title} details"` : ""}>${body}</div><footer class="dashboard-tile-footer"><span title="${source.replace(/"/g, "&quot;")}">Source: ${source.split(" · ")[0]}</span>${action || ""}</footer></section>`;
     return window.dashboardLayouts.tile(id, title, markup, span);
   }
   function renderAnnualTrend() {
@@ -1168,18 +1238,9 @@
         "The environmental impact of your products from raw materials to end of life.",
         pill("warn", "&#9650;", "Draft ready")
       ) +
-      `<div class="grid"><section class="card c8"><div><h2>Impact by life-cycle stage</h2><p class="muted">${lca.product} · ${number(lcaTotal, 1)} ${lca.unit} ${lca.unitBasis} · lower is better</p></div><p class="muted">Values show each stage’s contribution to the product footprint. No product or stage target has been set.</p>` +
+      `<div class="grid"><section class="card c12"><div><h2>Impact by life-cycle stage</h2><p class="muted">${lca.product} · ${number(lcaTotal, 1)} ${lca.unit} ${lca.unitBasis}</p></div>` +
       resultChart("life-cycle", lifeCycleStages, lca.unit) +
-      `<p class="muted sp">${largestLcaStage.name} is the largest contributor. ${lca.stageNotes}</p></section>` +
-      '<section class="card c4"><h2>Review checklist</h2><div>' +
-      [
-        ["Scope and functional unit", "ok", "&#10003;", "Confirmed"],
-        ["Supplier data for raw materials", "warn", "&#9650;", "Estimated"],
-        ["Sign off the draft report", "", "&#9679;", "Open"]
-      ]
-        .map((x) => `<div class="li"><span>${x[0]}</span>${pill(x[1], x[2], x[3])}</div>`)
-        .join("") +
-      "</div></section></div>" +
+      `<p class="muted sp">${largestLcaStage.name} is the largest contributor. ${lca.stageNotes}</p></section></div>` +
       '<section class="card c12"><h2>Products assessed</h2>' +
       renderTable(
         ["Product", "Functional unit", "kgCO2e", "Biggest stage", "Status"],

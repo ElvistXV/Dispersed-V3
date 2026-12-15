@@ -17,10 +17,10 @@ window.portalAccounts = (() => {
     { id: "demo", name: "Demo Manufacturing", modules: ["mod-footprint", "mod-roadmap"], charts: {} },
     { id: "northline", name: "Northline Components", modules: ["mod-lca"], charts: { "life-cycle": { visible: true, format: "donut" } } }
   ];
-  const showcaseCompany = { id: "testing", name: "Testing Company", modules: ["mod-footprint", "mod-lca", "mod-roadmap", "mod-users", "mod-cockpit", "mod-simulation"], charts: {} };
-  let companies = [...demoCompanies, showcaseCompany];
+  let companies = demoCompanies;
   let account = "management";
-  let selected = "demo";
+  let selected = demoCompanies[0].id;
+  let previewCompany = "";
   let modules;
   let message = "";
   let redraw;
@@ -28,10 +28,11 @@ window.portalAccounts = (() => {
   try {
     const saved = window.portalHelpers.read(storageKey);
     if (Array.isArray(saved?.companies)) {
-      companies = saved.companies;
-      if (!saved.showcaseInitialized && !companies.some(item => item.id === "testing")) companies.push(showcaseCompany);
+      companies = saved.companies.filter(item => item.id !== "testing");
+      selected = companies[0]?.id || "";
     }
     if (companies.some(company => company.id === saved?.selected)) selected = saved.selected;
+    if (companies.some(company => company.id === saved?.previewCompany)) previewCompany = saved.previewCompany;
     if (companies.some(company => company.id === saved?.account)) {
       account = saved.account;
       selected = account;
@@ -45,6 +46,11 @@ window.portalAccounts = (() => {
   const regularPages = new Set(["overview", "modules", "data", "inbox", "reports", "settings",
     "status", "boundaries", "benchmarking", "risk"]);
   const allowed = route => isManagement() || regularPages.has(route) || company()?.modules.includes(route);
+  const projectCompany = () => isManagement()
+    ? companies.find(item => item.id === previewCompany)
+    : company();
+  const projectEnabled = route => projectCompany()?.modules.includes(route) ?? isManagement();
+  const projectCompanyName = () => projectCompany()?.name;
   const companyOptions = current => companies.map(item => option(item.id, item.name, current)).join("");
   const chartFormat = id => {
     const format = company()?.charts[id]?.format;
@@ -52,15 +58,17 @@ window.portalAccounts = (() => {
   };
 
   function save(note) {
-    message = window.portalHelpers.write(storageKey, { companies, account, selected, showcaseInitialized: true })
+    message = window.portalHelpers.write(storageKey, { companies, account, selected, previewCompany })
       ? note : "Changes apply for this session. Browser storage is unavailable.";
   }
 
   function toolbar() {
     document.getElementById("portal-account").innerHTML =
       option("management", "Dispersed", account) + companyOptions(account);
-    document.getElementById("portal-company").innerHTML = companyOptions(selected);
-    document.getElementById("portal-company").disabled = !companies.length;
+    const companySelect = document.getElementById("portal-company");
+    companySelect.innerHTML = option("", "All modules", previewCompany) + companyOptions(previewCompany);
+    companySelect.closest("label").hidden = !isManagement();
+    companySelect.disabled = !isManagement() || !companies.length;
 
   }
 
@@ -73,7 +81,7 @@ window.portalAccounts = (() => {
         ${!target ? `<p>No companies yet. Add your first client above.</p><p role="status">${escape(message)}</p></section>` : `
         <h2>Company settings</h2><label for="client-settings-company">Select company</label><select id="client-settings-company">${companyOptions(target.id)}</select>
         <form id="company-access-form">
-          <fieldset><legend>Unlocked modules</legend>
+          <fieldset><legend>Enabled modules</legend>
             ${modules.map(([id, label]) => `<label><input type="checkbox" name="module" value="${id}"${target.modules.includes(id) ? " checked" : ""}> ${label}</label>`).join("")}
           </fieldset>
           <fieldset><legend>Charts</legend>
@@ -85,9 +93,13 @@ window.portalAccounts = (() => {
             }).join("")}
           </fieldset>
           <button class="btn s" type="submit">Save client access</button>
-          <button class="btn g s" type="button" id="preview-company">View company portal</button>
+          <button class="btn g s" type="button" id="preview-company">View company projects</button>
           <button class="btn g s" type="button" id="remove-company">Remove company</button>
           <p role="status">${escape(message)}</p>
+          <div class="company-unsaved" hidden>
+            <strong role="status">Unsaved changes</strong>
+            <button class="btn s" type="submit">Save client access</button>
+          </div>
         </form>
       </section>`}`;
   }
@@ -120,12 +132,12 @@ window.portalAccounts = (() => {
     for (const control of app.querySelectorAll("select[data-chart-format]")) control.closest("label").hidden = true;
   }
 
-  function switchAccount(id) {
+  function switchAccount(id, route = location.hash.slice(1) || "overview") {
     if (id !== "management" && !companies.some(item => item.id === id)) return;
     account = id;
-    if (!isManagement()) selected = id;
+    if (isManagement()) previewCompany = "";
+    else selected = id;
     save("");
-    const route = location.hash.slice(1) || "overview";
     const module = window.moduleLayout?.editingRoute(route);
     const destination = allowed(route) ? route : module && allowed(module) ? module : "overview";
     const next = "#" + destination;
@@ -137,27 +149,40 @@ window.portalAccounts = (() => {
     modules = availableModules.filter(([id]) => id.startsWith("mod-"));
     redraw = render;
     document.addEventListener("change", event => {
+      const form = event.target.form;
+      if (form?.id === "company-access-form") {
+        const changed = [...form.querySelectorAll('input[type="checkbox"], select')].some(control =>
+          control.type === "checkbox"
+            ? control.checked !== control.defaultChecked
+            : control.selectedIndex !== Math.max(0, [...control.options].findIndex(option => option.defaultSelected))
+        );
+        form.querySelector(".company-unsaved").hidden = !changed;
+        return;
+      }
+
       if (event.target.id === "portal-account") {
         switchAccount(event.target.value);
         return;
       }
       const selector = event.target.id;
-      if (!["portal-company", "client-settings-company"].includes(selector) || !companies.some(item => item.id === event.target.value)) return;
-      selected = event.target.value;
-      if (isManagement()) {
-        save("");
-        redraw();
-      } else {
-        switchAccount(selected);
+      if (!isManagement() || !["portal-company", "client-settings-company"].includes(selector)) return;
+      const id = event.target.value;
+      if (id || selector === "client-settings-company") {
+        if (!companies.some(item => item.id === id)) return;
+        selected = id;
       }
+      if (selector === "portal-company") previewCompany = id;
+      save("");
+      redraw();
       document.getElementById(selector)?.focus({ preventScroll: true });
     });
     document.addEventListener("click", event => {
-      if (isManagement() && event.target.closest("#preview-company")) switchAccount(selected);
+      if (isManagement() && event.target.closest("#preview-company")) switchAccount(selected, "modules");
       if (isManagement() && event.target.closest("#remove-company")) {
         const target = companies.find(item => item.id === selected);
         if (!target || !window.confirm(`Remove ${target.name} and its access settings?`)) return;
         companies = companies.filter(item => item.id !== selected);
+        if (previewCompany === selected) previewCompany = "";
         selected = companies[0]?.id || "";
         save("Company removed.");
         redraw();
@@ -199,5 +224,5 @@ window.portalAccounts = (() => {
     return markup.replaceAll("Demo Manufacturing B.V.", name).replaceAll("Demo Manufacturing", name);
   }
 
-  return { companyContent, init, toolbar, manage, companyProjects, applyCompanyView, isManagement, allowed, chartFormat };
+  return { companyContent, init, toolbar, manage, companyProjects, applyCompanyView, isManagement, allowed, projectEnabled, projectCompanyName, chartFormat };
 })();
