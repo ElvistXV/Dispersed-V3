@@ -4,8 +4,8 @@ The Dispersed Client portal V3 is a front end prototype I'm building during my
 internship with Dispersed at Futures Lab. It bring the emissions results, life cycle assessments, reduction plans and ata collection tasks
 into one place. The Overview changes according to the services available to each sample company.
 
-**Project status: still in development**. My internship is still ongoing, and I'm continuing to update the prototupe as I gateher feedback and
-test changes. This README describrs the current version.
+**Project status: still in development**. My internship is still ongoing, and I'm continuing to update the prototype as I gateher feedback and
+test changes. This README describres the current version.
 
 ## Project Goal
 Dispersed's sustainability information, reports and requests can sit across several tools. The portal explores how a client could use one place to check results,

@@ -382,7 +382,7 @@
     if (!container || container.clientWidth < 10) return;
     container.innerHTML = renderPathwayChart(container.clientWidth, container.clientHeight);
   }
-  function modulePreview(route) {
+  function modulePreview(route, title, enabled) {
     let content;
     if (route === "mod-footprint") {
       const scopes = [
@@ -473,16 +473,8 @@
         )
         .join("")}</div><span class="module-preview-caption">People and their access</span>`;
     }
-    return `<a class="module-preview" href="#${route}" aria-label="Preview and open ${
-      {
-        "mod-footprint": "carbon footprint",
-        "mod-lca": "life cycle assessment",
-        "mod-roadmap": "reduction roadmap",
-        "mod-users": "users and access",
-        "mod-cockpit": "account and project cockpit",
-        "mod-simulation": "live reduction simulation"
-      }[route]
-    }">${content}</a>`;
+    if (!enabled) return `<div class="module-preview">${content}</div>`;
+    return `<a class="module-preview" href="#${route}" aria-label="Preview and open ${title}">${content}</a>`;
   }
   const recentDocuments = [
     ["Heating invoices Q1 to Q3", "Maria · Yesterday", "ok", "&#10003;", "Accepted"],
@@ -575,7 +567,7 @@
       return heading + carbon + product + collection + help + services;
     },
     modules: () => {
-      const m = [
+      const projectCards = [
         [
           "Scope 1-2-3 carbon footprint",
           "ok",
@@ -583,7 +575,6 @@
           "Complete",
           "845 tCO2e",
           "Scope 3 estimated",
-          100,
           "Open",
           "mod-footprint"
         ],
@@ -594,7 +585,6 @@
           "Draft ready",
           "1 report",
           "Awaiting your review",
-          70,
           "Review",
           "mod-lca"
         ],
@@ -605,7 +595,6 @@
           "Draft",
           "4 initiatives",
           "Net-zero year not confirmed",
-          40,
           "Open",
           "mod-roadmap"
         ],
@@ -616,7 +605,6 @@
           "Sample workspace",
           "3 projects",
           "Contacts, actions and planning",
-          100,
           "Open",
           "mod-cockpit"
         ],
@@ -627,7 +615,6 @@
           "Interactive",
           "4 measures",
           "Adjust delivery and see the target gap change",
-          100,
           "Explore",
           "mod-simulation"
         ],
@@ -638,23 +625,44 @@
           "3 active",
           "Raees, Jamie, Maria",
           "No pending invites",
-          100,
           "Manage",
           "mod-users"
         ]
       ];
-      return (
-        modulesHeading(true) +
-        '<div class="grid">' +
-        m
-          .map(
-            (x) => !window.portalAccounts.projectEnabled(x[8])
-              ? `<section class="card c6 module-locked">${modulePreview(x[8]).replace(/^<a /, '<div ').replace(/ href="[^"]*"/, '').replace(/aria-label="[^"]*"/, 'aria-label="Module preview"').replace(/<\/a>$/, '</div>')}<div class="ch"><h2>${x[0]}</h2><span class="module-lock-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Locked</span></div><p>This module is unavailable for the company shown above.</p><p class="module-unlock-message">Talk with Dispersed to unlock this module.</p></section>`
-              : `<section class="card c6">${modulePreview(x[8])}<div class="ch"><h2>${x[0]}</h2>${pill(x[1], x[2], x[3])}</div><div><div class="kpi"><div class="big" style="font-size:28px">${x[4]}</div></div><p class="muted">${x[5]}</p></div><a class="btn g sp" href="#${x[8]}">${x[7]}</a>${window.portalAccounts.projectCompanyName() ? '<span class="module-access-enabled">Enabled</span>' : ""}</section>`
-          )
-          .join("") +
-        '</div>'
-      );
+      const { projectEnabled, projectCompanyName } = window.portalAccounts;
+      const showAccessStatus = Boolean(projectCompanyName());
+      const cards = projectCards.map(([title, statusClass, statusIcon, status, value, note, action, route]) => {
+        const enabled = projectEnabled(route);
+        const preview = modulePreview(route, title, enabled);
+        if (!enabled) {
+          return `<section class="card c6 module-locked">
+            ${preview}
+            <div class="ch">
+              <h2>${title}</h2>
+              <span class="module-lock-badge">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="2"/>
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                </svg> Locked
+              </span>
+            </div>
+            <p>This module is unavailable for the company shown above.</p>
+            <p class="module-unlock-message">Talk with Dispersed to unlock this module.</p>
+          </section>`;
+        }
+
+        return `<section class="card c6">
+          ${preview}
+          <div class="ch"><h2>${title}</h2>${pill(statusClass, statusIcon, status)}</div>
+          <div>
+            <div class="kpi"><div class="big" style="font-size:28px">${value}</div></div>
+            <p class="muted">${note}</p>
+          </div>
+          <a class="btn g sp" href="#${route}">${action}</a>
+          ${showAccessStatus ? '<span class="module-access-enabled">Enabled</span>' : ""}
+        </section>`;
+      });
+      return modulesHeading(true) + `<div class="grid">${cards.join("")}</div>`;
     },
     data: () => {
       const r = [
@@ -1505,8 +1513,6 @@
   });
   views.settings = window.companyBranding.page;
   views.clients = window.portalAccounts.manage;
-  const allProjects = views.modules;
-  views.modules = allProjects;
   navigationLinks.push(["clients", "Client management"]);
   navIcons.clients = navIcons.modules;
   window.portalAccounts.init(moduleLinks, () => renderRoute());

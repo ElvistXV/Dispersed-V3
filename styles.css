@@ -4,7 +4,7 @@
    6 Components  7 Charts  8 Dashboard tiles  9 Features  10 Responsive  11 Motion
    ========================================================================== */
 
-/* ---------- 1. Tokens ---------- */
+/* Tokens */
 
 :root {
   color-scheme: light;
@@ -163,7 +163,7 @@
 .chart-data th, .chart-data td { white-space: nowrap; }
 [hidden] { display: none !important; }
 
-/* ---------- 2. Base ---------- */
+/* Base */
 
 * { box-sizing: border-box; }
 
@@ -219,7 +219,7 @@ select {
 
 button:disabled { cursor: default; opacity: .45; }
 
-/* ---------- 3. Header ---------- */
+/* Header */
 
 header {
   position: sticky;
@@ -270,7 +270,7 @@ header :focus-visible { outline-color: var(--headtx); }
   object-fit: contain;
 }
 
-/* ---------- 4. Shell & sidebar ---------- */
+/* Shell & sidebar */
 
 .shell {
   display: grid;
@@ -374,7 +374,7 @@ aside a[aria-current=page] .bd { background: var(--card); color: var(--accent); 
 .module-switcher label { margin-left: auto; font-size: 14px; }
 .module-switcher select { margin: 0; max-width: 100%; }
 
-/* ---------- 5. Grid & cards ---------- */
+/* Grid & cards */
 
 .top {
   display: flex;
@@ -462,7 +462,7 @@ aside a[aria-current=page] .bd { background: var(--card); color: var(--accent); 
 
 .sp { margin-top: auto; }
 
-/* ---------- 6. Components ---------- */
+/* Components */
 
 /* Buttons */
 .btn {
@@ -546,7 +546,7 @@ details p { margin-top: 8px; max-width: 80ch; font-size: 15px; color: var(--mute
 }
 .chip[aria-current=page] { background: var(--text); color: var(--card); }
 
-/* ---------- 7. Charts ---------- */
+/* Charts */
 
 svg { display: block; width: 100%; height: auto; }
 svg text { fill: var(--text); font-size: 13px; }
@@ -636,7 +636,7 @@ svg .m { fill: var(--muted); }
 .sg { cursor: pointer; }
 .sg:focus { outline: none; stroke: var(--text); }
 
-/* ---------- 8. Dashboard tiles ---------- */
+/* Dashboard tiles */
 
 .dashboard-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 .dashboard-toolbar select { margin: 0; }
@@ -800,7 +800,7 @@ svg .m { fill: var(--muted); }
 .trend-chart-panel { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .trend-inactive { visibility: hidden; pointer-events: none; }
 
-/* ---------- 9. Features ---------- */
+/* Features */
 
 /* Milestone timeline */
 .timeline-scroll { overflow-x: auto; }
@@ -1096,7 +1096,7 @@ a.module-preview:hover { border-color: var(--s1); }
 .layout-drag-handle { padding: 5px 7px; font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 5px; cursor: grab; }
 .layout-empty { grid-column: 1 / -1; padding: 24px; border: 1px dashed var(--line); border-radius: 10px; }
 
-/* ---------- 10. Responsive ---------- */
+/* Responsive */
 
 @media (max-width: 900px) {
   /* Layout */
@@ -1123,7 +1123,7 @@ a.module-preview:hover { border-color: var(--s1); }
   .module-switcher label { margin-left: 0; }
 }
 
-/* ---------- 11. Motion ---------- */
+/* Motion */
 
 @media (prefers-reduced-motion: no-preference) {
   aside a,
@@ -1369,7 +1369,6 @@ main { container: portal-main / inline-size; }
   .combined-emissions-scope { grid-column: 2; min-width: 0; width: clamp(220px, 32cqw, 360px); border-block-start: 0; border-inline-start: 1px solid var(--line); padding: 0 0 0 16px; }
 }
 
-/* A light visual refresh using the existing brand tokens. */
 header { box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .btn { letter-spacing: -.005em; }
 .btn.g:hover { background: var(--bg); }
@@ -1483,7 +1482,6 @@ header { box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .company-access input[type="checkbox"] { width: auto; margin-right: 8px; }
 .company-chart-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 #add-portal-company { display: flex; flex-wrap: wrap; align-items: end; margin-bottom: 24px; }
-[hidden] { display: none !important; }
 @media (max-width: 700px) { header .bar { flex-wrap: wrap; } .account-controls { width: 100%; margin-left: 0; } .account-controls select { max-width: 100%; } }
 
 .module-access-enabled { color: var(--muted); font-size: 13px; }
